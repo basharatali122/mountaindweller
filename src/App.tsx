@@ -30,6 +30,8 @@ const SafepayReturn = lazy(() => import("./pages/SafepayReturn"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
+const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
+const Complaints = lazy(() => import("./pages/Complaints"));
 const Ownership = lazy(() => import("./pages/Ownership"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -75,6 +77,8 @@ const App = () => (
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/terms-and-conditions" element={<Terms />} />
               <Route path="/refund-policy" element={<RefundPolicy />} />
+              <Route path="/shipping-and-cancellation-policy" element={<ShippingPolicy />} />
+              <Route path="/complaints" element={<Complaints />} />
               <Route path="/ownership" element={<Ownership />} />
               
               

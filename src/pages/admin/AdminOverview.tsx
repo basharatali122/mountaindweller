@@ -3,6 +3,19 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Users, Package, ShoppingBag, Wallet, TrendingUp, Clock } from "lucide-react";
 
+interface RecentUser {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  created_at: string;
+}
+
+interface PendingWithdrawal {
+  id: string;
+  amount: number;
+  profiles: { full_name: string | null } | null;
+}
+
 interface Stats {
   totalUsers: number;
   totalPackages: number;
@@ -19,8 +32,8 @@ const AdminOverview = () => {
     pendingWithdrawals: 0,
     totalEarnings: 0,
   });
-  const [recentUsers, setRecentUsers] = useState<any[]>([]);
-  const [pendingWithdrawals, setPendingWithdrawals] = useState<any[]>([]);
+  const [recentUsers, setRecentUsers] = useState<RecentUser[]>([]);
+  const [pendingWithdrawals, setPendingWithdrawals] = useState<PendingWithdrawal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -127,7 +140,7 @@ const AdminOverview = () => {
             <p className="text-muted-foreground text-center py-8">No pending withdrawals</p>
           ) : (
             <div className="space-y-3">
-              {pendingWithdrawals.map((withdrawal: any) => (
+              {pendingWithdrawals.map((withdrawal) => (
                 <div key={withdrawal.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                   <div>
                     <p className="font-medium text-foreground">

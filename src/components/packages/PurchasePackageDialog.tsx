@@ -34,7 +34,7 @@ export const PurchasePackageDialog = ({
     if (!isLoggedIn) {
       toast({
         title: "Login required",
-        description: "Please login to purchase a package.",
+        description: "Please login to purchase a starter kit.",
         variant: "destructive",
       });
       window.location.href = "/auth";
@@ -44,7 +44,7 @@ export const PurchasePackageDialog = ({
     if (walletBalance < investmentAmount) {
       toast({
         title: "Insufficient Balance",
-        description: `You need ${investmentAmount.toLocaleString()} PKR to purchase this package. Your current balance is ${walletBalance.toLocaleString()} PKR.`,
+        description: `You need ${investmentAmount.toLocaleString()} PKR to purchase this starter kit. Your current balance is ${walletBalance.toLocaleString()} PKR. Add funds from your dashboard with Pay Online (Safepay) or bank transfer, then complete your purchase.`,
         variant: "destructive",
       });
       return;

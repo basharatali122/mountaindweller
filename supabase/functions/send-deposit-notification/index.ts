@@ -129,7 +129,9 @@ const handler = async (req: Request): Promise<Response> => {
       `;
 
     const emailResponse = await resend.emails.send({
-      from: "Mountain Dweller <noreply@mountaindweller.online>",
+      // REQUIRES Resend domain verification for mountaindweller.shop
+      // (SPF/DKIM DNS records) before deploy, or sends will fail.
+      from: "Mountain Dweller <noreply@mountaindweller.shop>",
       to: [userEmail],
       reply_to: "officialmountaindweller@gmail.com",
       subject,
@@ -142,10 +144,10 @@ const handler = async (req: Request): Promise<Response> => {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error sending deposit notification:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
       {
         status: 500,
         headers: { "Content-Type": "application/json", ...corsHeaders },

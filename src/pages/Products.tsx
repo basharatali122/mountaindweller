@@ -6,40 +6,17 @@ import { ProductCard } from "@/components/products/ProductCard";
 import { supabase } from "@/integrations/supabase/client";
 import { ShoppingBag, ArrowRight, Leaf, Shield, Sparkles, Sun, Loader2 } from "lucide-react";
 import { FadeIn, Stagger, StaggerItem, AuroraBackground, Tilt3D } from "@/components/anim/Primitives";
-
-import shampooImg from "@/assets/products/shampoo.png";
-import sunblockImg from "@/assets/products/sunblock.png";
-import facewashImg from "@/assets/products/facewash.png";
-import vitaminCSerumImg from "@/assets/products/vitamin-c-serum.png";
-import nevolisImg from "@/assets/products/nevolis-cream.png";
-import tuttiFruttiFacialImg from "@/assets/products/tutti-frutti-facial.png";
-import alpineGlowImg from "@/assets/products/alpine-glow.png";
-import hairConditionerImg from "@/assets/products/hair-conditioner.png";
-import urgentFacialImg from "@/assets/products/urgent-facial.png";
-
-const defaultImages: Record<string, string> = {
-  "md shampoo": shampooImg,
-  "sun block spf50": sunblockImg,
-  "face wash": facewashImg,
-  "serum vitamin c": vitaminCSerumImg,
-  "cream nevolis": nevolisImg,
-  "tutti frutti urgent facial": tuttiFruttiFacialImg,
-  "pure alpine glow": alpineGlowImg,
-  "hair conditioner": hairConditionerImg,
-  "urgent facial": urgentFacialImg,
-};
-
-interface Product {
-  id: string;
-  name: string;
-  description: string | null;
-  price: number | null;
-  features: string[] | null;
-  image_url: string | null;
-  is_active: boolean | null;
-}
+import { getProductImage, type Product } from "@/lib/productImages";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const Products = () => {
+  usePageMeta({
+    title: "Shop Skincare Products | Mountain Dweller",
+    description:
+      "Browse Mountain Dweller skincare and hair care: Vitamin C serum, sun block SPF50, face wash, facials, shampoo and more. Order online with delivery across Pakistan.",
+    path: "/products",
+  });
+
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -53,12 +30,6 @@ const Products = () => {
     } catch (err) {
       console.error("Error fetching products:", err);
     } finally { setIsLoading(false); }
-  };
-
-  const getProductImage = (product: Product) => {
-    if (product.image_url) return product.image_url;
-    const fallback = defaultImages[product.name.toLowerCase()];
-    return fallback || shampooImg;
   };
 
   return (

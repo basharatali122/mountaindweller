@@ -1,8 +1,18 @@
 import { Layout } from "@/components/layout/Layout";
 import { FadeIn } from "@/components/anim/Primitives";
 import { PolicyPage } from "@/components/legal/PolicyPage";
+import { SITE } from "@/lib/site";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
-const PrivacyPolicy = () => (
+const PrivacyPolicy = () => {
+  usePageMeta({
+    title: "Privacy Policy | Mountain Dweller",
+    description:
+      "How MOUNTAINDWELLER (PRIVATE) LIMITED collects, uses and protects your information when you shop on mountaindweller.shop.",
+    path: "/privacy-policy",
+  });
+
+  return (
   <Layout>
     <PolicyPage
       title="Privacy Policy"
@@ -14,7 +24,7 @@ const PrivacyPolicy = () => (
         <p>
           This Privacy Policy explains how MOUNTAINDWELLER (PRIVATE) LIMITED ("Mountain Dweller", "we", "us")
           collects, uses, stores and protects information when you use our website
-          (mountaindweller.online) and our services. By using the website you agree to this policy.
+          ({SITE.domain}) and our services. By using the website you agree to this policy.
         </p>
 
         <h2>2. Information we collect</h2>
@@ -78,12 +88,13 @@ const PrivacyPolicy = () => (
         <h2>10. Contact us</h2>
         <p>
           MOUNTAINDWELLER (PRIVATE) LIMITED, Kasur, Punjab, Pakistan<br />
-          Email: <a href="mailto:officialmountaidweller@gmail.com">officialmountaidweller@gmail.com</a><br />
-          Phone: <a href="tel:03304260609">0330-4260609</a>
+          Email: <a href={SITE.emailHref}>{SITE.email}</a><br />
+          Phone: <a href={SITE.telHref}>{SITE.phoneDisplay}</a>
         </p>
       </FadeIn>
     </PolicyPage>
   </Layout>
-);
+  );
+};
 
 export default PrivacyPolicy;

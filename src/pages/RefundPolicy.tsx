@@ -1,13 +1,23 @@
 import { Layout } from "@/components/layout/Layout";
 import { FadeIn } from "@/components/anim/Primitives";
 import { PolicyPage } from "@/components/legal/PolicyPage";
+import { SITE } from "@/lib/site";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
-const RefundPolicy = () => (
+const RefundPolicy = () => {
+  usePageMeta({
+    title: "Cancellation, Return & Refund Policy | Mountain Dweller",
+    description:
+      "How to cancel an order, return a product within 7 days of delivery and receive a refund from Mountain Dweller.",
+    path: "/refund-policy",
+  });
+
+  return (
   <Layout>
     <PolicyPage
       title="Cancellation, Return &amp; Refund Policy"
       subtitle="How to cancel an order, return a product and receive a refund."
-      updated="Last updated: 11 August 2026"
+      updated="Last updated: 3 December 2026"
     >
       <FadeIn>
         <h2>1. Order cancellation</h2>
@@ -51,22 +61,48 @@ const RefundPolicy = () => (
           change-of-mind returns (where accepted), the customer pays the return shipping cost.
         </p>
 
-        <h2>6. Business packages &amp; wallet deposits</h2>
-        <p>
-          Business packages that have already been activated and from which bonuses or product value
-          have been consumed are non-refundable. Unused wallet deposits may be refunded on request,
-          minus any payment gateway or transfer charges, after identity verification.
-        </p>
+        <h2>6. Starter kits (business packages) — returns &amp; buy-back</h2>
+        <ul>
+          <li>
+            <strong>Cooling-off:</strong> if you change your mind, you may return a starter kit
+            within <strong>7 days of delivery</strong> provided every product in the kit is
+            unopened, unused and in its original packaging. We refund the kit price to your
+            original payment method within 7–10 working days of receiving and inspecting the
+            returned kit. Return delivery charges are refunded only where the return is caused
+            by our error.
+          </li>
+          <li>
+            <strong>Buy-back of unsold products:</strong> distributors may return unsold,
+            unopened, resalable products within <strong>30 days of delivery</strong> for a
+            refund of the product price, less any bonuses already paid in connection with that
+            purchase and less delivery charges where the return is not due to our error.
+            Products must be in saleable condition with seals intact.
+          </li>
+          <li>
+            Products that have been opened, used, or from which bonuses have already been
+            consumed and cannot be reversed are not eligible for buy-back. If bonuses were paid
+            on a purchase that is later refunded, those bonuses are reversed from the relevant
+            wallet.
+          </li>
+          <li>
+            Unused wallet deposits may be refunded on request, minus any payment gateway or
+            transfer charges actually incurred, after identity verification.
+          </li>
+        </ul>
 
         <h2>7. How to request a cancellation or refund</h2>
         <p>
-          Email <a href="mailto:officialmountaidweller@gmail.com">officialmountaidweller@gmail.com</a>{" "}
-          or call <a href="tel:03304260609">0330-4260609</a> with your order number, registered phone
-          number and photographs (if applicable). Our team replies within 2 working days.
+          Email <a href={SITE.emailHref}>{SITE.email}</a>{" "}
+          or call <a href={SITE.telHref}>{SITE.phoneDisplay}</a> with your order number, registered phone
+          number and photographs (if applicable). We acknowledge requests within{" "}
+          {SITE.complaintsAck} and aim to resolve them within {SITE.complaintsResolve}. If you
+          are not satisfied with the outcome, see our{" "}
+          <a href="/complaints">Complaints &amp; Redressal</a> page.
         </p>
       </FadeIn>
     </PolicyPage>
   </Layout>
-);
+  );
+};
 
 export default RefundPolicy;

@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => ({
     port: 8080,
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
+  // Production: strip debug console calls, keep console.error/warn for real failures.
+  esbuild: mode === "production" ? { pure: ["console.log", "console.info", "console.debug"] } : {},
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

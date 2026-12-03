@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, MapPin, Phone, Building2, FileText, Package } from "lucide-react";
+import { PolicyLinks } from "@/components/legal/PolicyLinks";
 
 interface PackageOrderDialogProps {
   open: boolean;
@@ -119,18 +120,18 @@ export const PackageOrderDialog = ({
       }
 
       toast({
-        title: "Package Order Placed!",
-        description: `Your ${packageName} package order of ${packageAmount.toLocaleString()} PKR has been placed successfully.`,
+        title: "Starter Kit Order Placed!",
+        description: `Your ${packageName} starter kit order of ${packageAmount.toLocaleString()} PKR has been placed successfully.`,
       });
 
       setFormData({ address: "", phone: "", city: "", notes: "" });
       onOpenChange(false);
       onSuccess();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Package order error:", error);
       toast({
         title: "Order Failed",
-        description: error.message || "Something went wrong. Please try again.",
+        description: (error instanceof Error ? error.message : undefined) || "Something went wrong. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -144,10 +145,10 @@ export const PackageOrderDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-primary" />
-            Order {packageName} Package
+            Order {packageName} Starter Kit
           </DialogTitle>
           <DialogDescription>
-            Please provide your delivery information to complete your package order.
+            Please provide your delivery information to complete your starter kit order. The kit price is paid from your wallet balance.
           </DialogDescription>
         </DialogHeader>
 
@@ -156,8 +157,8 @@ export const PackageOrderDialog = ({
           <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold text-foreground">{packageName} Package</p>
-                <p className="text-sm text-muted-foreground">Investment Package</p>
+                <p className="font-semibold text-foreground">{packageName} Starter Kit</p>
+                <p className="text-sm text-muted-foreground">Product bundle + distributor account</p>
               </div>
               <p className="text-xl font-bold text-primary">{packageAmount.toLocaleString()} PKR</p>
             </div>
@@ -223,6 +224,13 @@ export const PackageOrderDialog = ({
               rows={3}
             />
           </div>
+
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Unopened kits can be returned within 7 days of delivery, and unsold, unopened
+            products under our buy-back terms within 30 days. Bonuses depend on genuine product
+            sales. No income is guaranteed.
+          </p>
+          <PolicyLinks />
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button

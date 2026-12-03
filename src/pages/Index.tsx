@@ -1,36 +1,87 @@
 import { Layout } from "@/components/layout/Layout";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, ShoppingBag, Users, TrendingUp, Award, Shield, Sparkles, Package, ArrowUpRight, Zap, Globe, Star, CheckCircle2 } from "lucide-react";
+import {
+  ArrowRight,
+  ShoppingBag,
+  ShieldCheck,
+  Leaf,
+  Truck,
+  CreditCard,
+  MessageCircle,
+  BadgeCheck,
+  MapPin,
+  RotateCcw,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import { motion, useScroll, useTransform, useSpring } from "framer-motion";
-import { lazy, Suspense, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { FadeIn, Stagger, StaggerItem, Tilt3D, AuroraBackground, Parallax } from "@/components/anim/Primitives";
 import { Marquee } from "@/components/anim/Marquee";
 import { Counter } from "@/components/anim/Counter";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { supabase } from "@/integrations/supabase/client";
+import { ProductCard } from "@/components/products/ProductCard";
+import { getProductImage, type Product } from "@/lib/productImages";
+import { SITE } from "@/lib/site";
 
 const Hero3D = lazy(() => import("@/components/anim/Hero3D").then(m => ({ default: m.Hero3D })));
 
-const stats = [
-  { value: 55, suffix: "%", label: "Direct Bonus" },
-  { value: 5, suffix: "%", label: "Passive Income" },
+// Verifiable stats only: 9 bundled product photos, skin + hair ranges,
+// 7-day return window (Refund Policy), SECP registration (UIN 0346050).
+const stats: { value?: number; suffix?: string; text?: string; label: string }[] = [
   { value: 9, suffix: "+", label: "Products" },
-  { value: 24, suffix: "/7", label: "Support" },
+  { value: 2, label: "Skin & Hair Ranges" },
+  { value: 7, suffix: "-Day", label: "Return Window" },
+  { text: "SECP", label: "Registered Company" },
 ];
 
 const features = [
-  { icon: ShoppingBag, title: "Premium Products", desc: "High-quality skincare crafted with care and trusted by customers across Pakistan.", color: "from-primary to-primary-glow" },
-  { icon: TrendingUp, title: "Transparent Earnings", desc: "Clear compensation plan with up to 55% direct bonus and 5% passive income.", color: "from-accent to-primary" },
-  { icon: Users, title: "Strong Community", desc: "Join a thriving network of entrepreneurs all building toward the same vision.", color: "from-sky to-primary-glow" },
-  { icon: Award, title: "Recognition System", desc: "Climb through ranks from Member to Senior Manager with exclusive benefits.", color: "from-gold to-accent" },
-  { icon: Shield, title: "Secure Platform", desc: "Bank-grade infrastructure protecting your business and your earnings.", color: "from-primary-glow to-sky" },
-  { icon: Sparkles, title: "Training & Support", desc: "World-class onboarding, mentorship and continuous learning resources.", color: "from-accent to-gold" },
+  { icon: Leaf, title: "Premium Ingredients", desc: "Carefully selected skincare and hair care formulations made for Pakistani skin and climate.", color: "from-primary to-primary-glow" },
+  { icon: ShieldCheck, title: "Quality Tested", desc: "Every batch is quality checked before it is packed and sent to your door.", color: "from-accent to-primary" },
+  { icon: ShoppingBag, title: "Easy Ordering", desc: "Add products to your cart and check out in minutes, right from your phone.", color: "from-sky to-primary-glow" },
+  { icon: Truck, title: "Pakistan-wide Delivery", desc: "Orders delivered across Pakistan through trusted courier partners, normally within 3–7 working days.", color: "from-gold to-accent" },
+  { icon: CreditCard, title: "Secure Payments", desc: "Pay safely by bank transfer or through our secure online checkout.", color: "from-primary-glow to-sky" },
+  { icon: MessageCircle, title: "Real Customer Support", desc: `Talk to a real person on phone or WhatsApp at ${SITE.phoneDisplay}, Monday to Saturday.`, color: "from-accent to-gold" },
 ];
 
 const steps = [
-  { n: "01", title: "Create account", desc: "Sign up in seconds with email and a referral code." },
-  { n: "02", title: "Pick a package", desc: "Choose the plan that matches your ambition and budget." },
-  { n: "03", title: "Earn instantly", desc: "Receive direct bonuses and passive income from day one." },
+  { n: "01", title: "Browse products", desc: "Explore serums, sun protection, facials and hair care in our online store." },
+  { n: "02", title: "Add to cart & checkout", desc: "Pick your products, add them to the cart and check out in a few taps." },
+  { n: "03", title: "Pay & get delivery", desc: "Pay by bank transfer or secure online checkout and receive your order at your door." },
+];
+
+const trustItems = [
+  {
+    icon: BadgeCheck,
+    title: "SECP Registered",
+    desc: "MOUNTAINDWELLER (PRIVATE) LIMITED · UIN 0346050",
+    href: "https://leap.secp.gov.pk/#/verify-company-info/0346050",
+    linkText: "Verify registration",
+    external: true,
+  },
+  {
+    icon: MapPin,
+    title: "Based in Kasur",
+    desc: SITE.address,
+  },
+  {
+    icon: MessageCircle,
+    title: "Phone & WhatsApp Support",
+    desc: `${SITE.phoneDisplay} · Mon–Sat, 10:00–18:00 (PKT)`,
+    href: SITE.whatsappHref,
+    linkText: "Chat on WhatsApp",
+    external: true,
+  },
+  {
+    icon: RotateCcw,
+    title: "7-Day Returns",
+    desc: "Damaged, wrong or expired item? We will make it right.",
+    href: "/refund-policy",
+    linkText: "Read refund policy",
+  },
 ];
 
 const Index = () => {
@@ -40,6 +91,40 @@ const Index = () => {
   const heroY = useSpring(useTransform(scrollYProgress, [0, 1], [0, isMobile ? 80 : 200]), { stiffness: 80, damping: 20 });
   const heroOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   const heroScale = useTransform(scrollYProgress, [0, 1], [1, isMobile ? 0.95 : 0.85]);
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState(false);
+
+  usePageMeta({
+    title: "Mountain Dweller | Premium Skincare Products in Pakistan",
+    description:
+      "Shop premium skincare and hair care products in Pakistan. Vitamin C serum, sun block SPF50, face wash, facials and more from Mountain Dweller, a SECP-registered Pakistani brand with delivery across Pakistan.",
+    path: "/",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("products")
+          .select("*")
+          .eq("is_active", true)
+          .order("created_at", { ascending: true })
+          .limit(6);
+        if (error) throw error;
+        if (!cancelled) setProducts(data || []);
+      } catch {
+        if (!cancelled) setProductsError(true);
+      } finally {
+        if (!cancelled) setProductsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <Layout>
@@ -65,7 +150,7 @@ const Index = () => {
             >
               <span className="inline-flex items-center gap-2 glass-strong rounded-full px-4 py-2 text-sm shadow-soft">
                 <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" /><span className="relative inline-flex rounded-full h-2 w-2 bg-primary" /></span>
-                <span className="text-foreground/80">Pakistan's fastest growing network</span>
+                <span className="text-foreground/80">SECP-registered Pakistani skincare brand</span>
               </span>
             </motion.div>
 
@@ -75,8 +160,8 @@ const Index = () => {
               transition={{ duration: 1, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
               className="font-display text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-6 leading-[1.02]"
             >
-              <span className="block text-white">Build your future.</span>
-              <span className="block text-gradient animate-gradient bg-gradient-primary">Beautifully.</span>
+              <span className="block text-white">Premium skincare.</span>
+              <span className="block text-gradient animate-gradient bg-gradient-primary">Made for Pakistan.</span>
             </motion.h1>
 
             <motion.p
@@ -85,7 +170,8 @@ const Index = () => {
               transition={{ duration: 0.7, delay: 0.4 }}
               className="text-muted-foreground text-lg md:text-xl leading-relaxed mb-10 max-w-2xl mx-auto"
             >
-              Premium skincare, a transparent business plan, and unlimited earning potential — all in one beautifully crafted platform.
+              Quality-tested skincare and hair care, delivered to your door anywhere in Pakistan.
+              Shop serums, sun protection, facials and everyday essentials.
             </motion.p>
 
             <motion.div
@@ -95,10 +181,10 @@ const Index = () => {
               className="flex flex-col sm:flex-row gap-3 justify-center mb-20 pointer-events-auto"
             >
               <Button asChild size="lg" className="rounded-full bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow group h-14 px-8 text-base">
-                <Link to="/auth">Get Started <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
+                <Link to="/products">Shop Products <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="rounded-full h-14 px-8 text-base glass-strong">
-                <Link to="/business-plan">View Business Plan <ArrowUpRight className="ml-1 w-5 h-5" /></Link>
+                <Link to="/contact">Contact Us</Link>
               </Button>
             </motion.div>
           </div>
@@ -138,7 +224,7 @@ const Index = () => {
                     className="text-center"
                   >
                     <div className="font-display text-4xl md:text-5xl font-bold text-gradient">
-                      <Counter to={s.value} suffix={s.suffix} />
+                      {s.value !== undefined ? <Counter to={s.value} suffix={s.suffix ?? ""} /> : s.text}
                     </div>
                     <div className="text-xs text-muted-foreground uppercase tracking-wider mt-2">{s.label}</div>
                   </motion.div>
@@ -152,12 +238,75 @@ const Index = () => {
       {/* MARQUEE strip */}
       <section className="relative py-16">
         <Marquee>
-          {["Premium Skincare", "✦", "55% Direct Bonus", "✦", "Trusted Network", "✦", "Instant Earnings", "✦", "Pakistan-wide", "✦"].map((t, i) => (
+          {["Vitamin C Serum", "✦", "Sun Block SPF50", "✦", "Face Wash", "✦", "Hair Care", "✦", "Facials", "✦", "Premium Skincare", "✦"].map((t, i) => (
             <span key={i} className="font-display text-3xl md:text-5xl font-bold text-foreground/20 hover:text-gradient transition-colors">
               {t}
             </span>
           ))}
         </Marquee>
+      </section>
+
+      {/* PRODUCTS */}
+      <section className="relative py-24 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-mesh opacity-40" />
+        <div className="container mx-auto px-4 relative">
+          <FadeIn className="max-w-3xl mx-auto text-center mb-16">
+            <span className="inline-block text-primary font-semibold uppercase tracking-wider text-xs mb-4">— Our Products</span>
+            <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">
+              Shop our <span className="text-gradient">bestsellers.</span>
+            </h2>
+            <p className="text-muted-foreground text-lg">Skincare and hair care essentials, ready to order with delivery across Pakistan.</p>
+          </FadeIn>
+
+          {productsLoading ? (
+            <div className="flex justify-center items-center py-20">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          ) : productsError ? (
+            <div className="text-center py-16 max-w-xl mx-auto">
+              <ShoppingBag className="w-14 h-14 text-muted-foreground mx-auto mb-4" />
+              <h3 className="font-display text-xl font-bold mb-2">Products could not be loaded</h3>
+              <p className="text-muted-foreground mb-6">Please refresh the page, or contact us and we will help you order.</p>
+              <Button asChild className="rounded-full bg-gradient-primary text-primary-foreground shadow-glow">
+                <Link to="/contact">Contact Us</Link>
+              </Button>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-16 max-w-xl mx-auto">
+              <ShoppingBag className="w-14 h-14 text-muted-foreground mx-auto mb-4" />
+              <h3 className="font-display text-xl font-bold mb-2">Products coming soon</h3>
+              <p className="text-muted-foreground mb-6">Our online catalog is being updated. Contact us to place an order today.</p>
+              <Button asChild className="rounded-full bg-gradient-primary text-primary-foreground shadow-glow">
+                <Link to="/contact">Contact Us</Link>
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Stagger className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {products.map((product) => (
+                  <StaggerItem key={product.id}>
+                    <Tilt3D>
+                      <ProductCard
+                        id={product.id}
+                        name={product.name}
+                        price={product.price}
+                        image={getProductImage(product)}
+                        icon={Sparkles}
+                        features={product.features || []}
+                        description={product.description || ""}
+                      />
+                    </Tilt3D>
+                  </StaggerItem>
+                ))}
+              </Stagger>
+              <div className="text-center mt-12">
+                <Button asChild size="lg" className="rounded-full bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow group h-14 px-8 text-base">
+                  <Link to="/products">View all products <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
       </section>
 
       {/* FEATURES with parallax */}
@@ -167,11 +316,11 @@ const Index = () => {
         </Parallax>
         <div className="container mx-auto px-4 relative">
           <FadeIn className="max-w-3xl mx-auto text-center mb-20">
-            <span className="inline-block text-primary font-semibold uppercase tracking-wider text-xs mb-4">— Why Choose Us</span>
+            <span className="inline-block text-primary font-semibold uppercase tracking-wider text-xs mb-4">— Why Shop With Us</span>
             <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">
-              Your success, <span className="text-gradient">our mission.</span>
+              Skincare you can <span className="text-gradient">trust.</span>
             </h2>
-            <p className="text-muted-foreground text-lg">Everything you need to build a successful business from home, in one elegant ecosystem.</p>
+            <p className="text-muted-foreground text-lg">Quality products, honest prices and support that actually answers.</p>
           </FadeIn>
 
           <Stagger className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -203,7 +352,7 @@ const Index = () => {
           <FadeIn className="max-w-3xl mx-auto text-center mb-20">
             <span className="inline-block text-primary font-semibold uppercase tracking-wider text-xs mb-4">— How It Works</span>
             <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">
-              Three steps to <span className="text-gradient">freedom.</span>
+              Three steps to <span className="text-gradient">your order.</span>
             </h2>
           </FadeIn>
 
@@ -232,93 +381,37 @@ const Index = () => {
         </div>
       </section>
 
-      {/* PACKAGES PREVIEW */}
-      <section className="relative py-32 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-mesh opacity-40" />
-        <div className="container mx-auto px-4 relative">
-          <FadeIn className="max-w-3xl mx-auto text-center mb-20">
-            <span className="inline-block text-primary font-semibold uppercase tracking-wider text-xs mb-4">— Packages</span>
-            <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">
-              Start your <span className="text-gradient">journey today.</span>
-            </h2>
-            <p className="text-muted-foreground text-lg">Pick a package that fits your goals — earn instantly from day one.</p>
-          </FadeIn>
-
-          <Stagger className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            {[
-              { name: "Starter", amount: "Rs. 5,000", bonus: "Rs. 1,500", icon: Package },
-              { name: "Growth", amount: "Rs. 10,000", bonus: "Rs. 3,500", icon: Zap, popular: true },
-              { name: "Premium", amount: "Rs. 15,000", bonus: "Rs. 6,700", icon: Award },
-            ].map((pkg) => (
-              <StaggerItem key={pkg.name}>
-                <Tilt3D className="h-full">
-                  <div className={`relative h-full rounded-3xl p-8 transition-all hover-lift overflow-hidden ${
-                    pkg.popular ? "bg-gradient-primary text-primary-foreground shadow-glow md:scale-105" : "bg-card border border-border"
-                  }`}>
-                    {pkg.popular && (
-                      <>
-                        <div className="absolute inset-0 bg-gradient-aurora opacity-20 animate-aurora" />
-                        <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gold text-gold-foreground text-xs font-semibold px-3 py-1 rounded-full shadow-gold">
-                          Most Popular
-                        </span>
-                      </>
-                    )}
-                    <div className="relative">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-6 ${pkg.popular ? "bg-white/20" : "bg-primary/10"}`}>
-                        <pkg.icon className={`w-6 h-6 ${pkg.popular ? "text-white" : "text-primary"}`} />
-                      </div>
-                      <h3 className="font-display text-2xl font-bold mb-2">{pkg.name}</h3>
-                      <div className="font-display text-3xl font-bold mb-1">{pkg.amount}</div>
-                      <p className={`text-sm mb-6 ${pkg.popular ? "text-primary-foreground/80" : "text-muted-foreground"}`}>Instant Bonus: {pkg.bonus}</p>
-                      <ul className="space-y-2 mb-6 text-sm">
-                        {["Direct bonus", "Passive income", "Team access"].map((b) => (
-                          <li key={b} className="flex items-center gap-2">
-                            <CheckCircle2 className={`w-4 h-4 ${pkg.popular ? "text-white" : "text-primary"}`} />
-                            <span className={pkg.popular ? "text-primary-foreground/90" : "text-muted-foreground"}>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <Button asChild variant={pkg.popular ? "secondary" : "outline"} className="w-full rounded-full">
-                        <Link to="/packages">Learn More <ArrowRight className="ml-1 w-4 h-4" /></Link>
-                      </Button>
-                    </div>
+      {/* TRUST STRIP */}
+      <section className="relative py-24">
+        <div className="container mx-auto px-4">
+          <Stagger className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
+            {trustItems.map((item) => (
+              <StaggerItem key={item.title}>
+                <div className="h-full rounded-3xl p-8 bg-card border border-border hover-lift text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-primary flex items-center justify-center mx-auto mb-5 shadow-glow">
+                    <item.icon className="w-7 h-7 text-white" />
                   </div>
-                </Tilt3D>
+                  <h3 className="font-display text-lg font-bold mb-2">{item.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed mb-3">{item.desc}</p>
+                  {item.href && (
+                    item.external ? (
+                      <a href={item.href} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary hover:underline">
+                        {item.linkText}
+                      </a>
+                    ) : (
+                      <Link to={item.href} className="text-sm font-semibold text-primary hover:underline">
+                        {item.linkText}
+                      </Link>
+                    )
+                  )}
+                </div>
               </StaggerItem>
             ))}
           </Stagger>
-
-          <div className="text-center mt-12">
-            <Button asChild variant="ghost" size="lg" className="rounded-full">
-              <Link to="/packages" className="group">View all packages <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
-            </Button>
-          </div>
         </div>
       </section>
 
-      {/* TESTIMONIAL marquee */}
-      <section className="relative py-24 overflow-hidden">
-        <FadeIn className="text-center mb-12">
-          <h2 className="font-display text-3xl md:text-5xl font-bold tracking-tight">
-            Trusted by <span className="text-gradient">thousands.</span>
-          </h2>
-        </FadeIn>
-        <Marquee>
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="inline-block w-[340px] mx-3 p-6 rounded-3xl glass border border-border/60">
-              <div className="flex gap-1 mb-3">
-                {[...Array(5)].map((_, j) => <Star key={j} className="w-4 h-4 fill-gold text-gold" />)}
-              </div>
-              <p className="text-sm text-foreground/80 whitespace-normal mb-4 leading-relaxed">
-                "Mountain Dweller changed my life. Transparent earnings, premium products, and an amazing community."
-              </p>
-              <div className="text-sm font-semibold">Member #{1000 + i}</div>
-            </div>
-          ))}
-        </Marquee>
-      </section>
-
-      {/* GLOBAL CTA */}
+      {/* FINAL CTA */}
       <section className="relative py-32 overflow-hidden">
         <div className="container mx-auto px-4">
           <FadeIn>
@@ -328,19 +421,19 @@ const Index = () => {
                 <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[40rem] h-[40rem] rounded-full bg-primary/30 blur-3xl animate-blob" />
                 <div className="absolute -bottom-32 right-0 w-[30rem] h-[30rem] rounded-full bg-accent/30 blur-3xl animate-blob-delay" />
                 <div className="relative">
-                  <Globe className="w-12 h-12 text-primary-glow mx-auto mb-6 animate-spin-slow" />
+                  <ShoppingBag className="w-12 h-12 text-primary-glow mx-auto mb-6 animate-float" />
                   <h2 className="font-display text-4xl md:text-6xl font-bold mb-6 tracking-tight">
-                    Ready to start <br className="hidden md:block" /><span className="text-gradient">your journey?</span>
+                    Ready to <span className="text-gradient">shop?</span>
                   </h2>
                   <p className="text-mountain-foreground/70 text-lg mb-10 max-w-xl mx-auto">
-                    Join thousands of successful entrepreneurs already building their future with Mountain Dweller.
+                    Browse the full range and place your order today. Questions first? We are one message away.
                   </p>
                   <div className="flex flex-col sm:flex-row gap-3 justify-center">
                     <Button asChild size="lg" className="rounded-full bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow h-14 px-8 text-base group">
-                      <Link to="/auth">Create Free Account <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
+                      <Link to="/products">Shop Products <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
                     </Button>
                     <Button asChild size="lg" variant="outline" className="rounded-full h-14 px-8 text-base bg-white/5 border-white/20 text-mountain-foreground hover:bg-white/10">
-                      <Link to="/contact">Contact us</Link>
+                      <Link to="/contact">Contact Us</Link>
                     </Button>
                   </div>
                 </div>

@@ -155,10 +155,10 @@ const AdminUsers = () => {
       setDeleteDialogOpen(false);
       setUserToDelete(null);
       fetchUsers();
-    } catch (error: any) {
+    } catch (error) {
       toast({ 
         title: "Error deleting user", 
-        description: error.message,
+        description: error instanceof Error ? error.message : "Failed to delete user",
         variant: "destructive" 
       });
     } finally {

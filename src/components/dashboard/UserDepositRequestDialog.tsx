@@ -14,8 +14,8 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Wallet, Copy, CheckCircle, X, Image as ImageIcon, Upload } from "lucide-react";
+import { PolicyLinks } from "@/components/legal/PolicyLinks";
 import imageCompression from "browser-image-compression";
-import paymentQrCode from "@/assets/payment-qr.png.asset.json";
 
 // Detect mobile/legacy browsers where multipart uploads can hang
 const isAndroid = () => /android/i.test(navigator.userAgent);
@@ -52,6 +52,7 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
   const [isLoading, setIsLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [qrError, setQrError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const copyToClipboard = (text: string, field: string) => {
@@ -230,26 +231,29 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
       }
       console.log("[UPLOAD] Success");
       return result.url;
-    } catch (err: any) {
+    } catch (err) {
       console.warn("[UPLOAD] FormData failed, trying mobile-safe fallback:", err);
+      let lastError: unknown = err;
 
       try {
         return await uploadViaBase64(file, token);
-      } catch (fallbackError: any) {
+      } catch (fallbackError) {
         console.error("[UPLOAD] Base64 fallback failed:", fallbackError);
-        err = fallbackError;
+        lastError = fallbackError;
       }
 
-      if (retryCount < 2 && (err.name === "AbortError" || err.message?.includes("network") || err.message?.includes("fetch"))) {
-        console.log("[UPLOAD] Retry after:", err.message);
+      const errName = lastError instanceof Error ? lastError.name : "";
+      const errMessage = lastError instanceof Error ? lastError.message : "";
+      if (retryCount < 2 && (errName === "AbortError" || errMessage.includes("network") || errMessage.includes("fetch"))) {
+        console.log("[UPLOAD] Retry after:", errMessage);
         await new Promise((r) => setTimeout(r, 2000));
         return uploadViaEdgeFunction(file, retryCount + 1);
       }
 
-      if (err.name === "AbortError") {
+      if (errName === "AbortError") {
         throw new Error("Upload timed out. Try a smaller image or better network.");
       }
-      throw err;
+      throw lastError;
     }
   };
 
@@ -328,11 +332,11 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
       clearFile();
       setOpen(false);
       onSuccess?.();
-    } catch (error: any) {
+    } catch (error) {
       console.error("[SUBMIT] Error:", error);
       toast({
         title: "Upload Failed",
-        description: error.message || "Please try again",
+        description: (error instanceof Error ? error.message : undefined) || "Please try again",
         variant: "destructive",
       });
     } finally {
@@ -356,20 +360,32 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
         </DialogHeader>
 
         <div className="space-y-6 py-4">
-          {/* QR Code */}
-          <div className="bg-amber-50 dark:bg-amber-950/30 rounded-xl p-4 space-y-3">
-            <h3 className="font-semibold text-foreground text-center">Scan QR to Pay</h3>
-            <div className="flex justify-center">
-              <img
-                src={paymentQrCode.url}
-                alt="UBL QR Code"
-                className="w-48 h-auto rounded-lg border-2 border-amber-200 bg-white"
-              />
+          {/* Payment QR. The owner must drop the real UBL QR image at
+              public/payment-qr.png; until that file exists the img errors
+              and the bank-transfer fallback below is shown instead. */}
+          {!qrError ? (
+            <div className="bg-amber-50 dark:bg-amber-950/30 rounded-xl p-4 space-y-3">
+              <h3 className="font-semibold text-foreground text-center">Scan QR to Pay</h3>
+              <div className="flex justify-center">
+                <img
+                  src="/payment-qr.png"
+                  alt="UBL QR Code"
+                  className="w-48 h-auto rounded-lg border-2 border-amber-200 bg-white"
+                  onError={() => setQrError(true)}
+                />
+              </div>
+              <p className="text-xs text-center text-muted-foreground">
+                Scan with any banking app to pay <strong>{BANK_DETAILS.merchantName}</strong>
+              </p>
             </div>
-            <p className="text-xs text-center text-muted-foreground">
-              Scan with any banking app to pay <strong>{BANK_DETAILS.merchantName}</strong>
-            </p>
-          </div>
+          ) : (
+            <div className="bg-amber-50 dark:bg-amber-950/30 rounded-xl p-4 space-y-2 text-center">
+              <h3 className="font-semibold text-foreground">Pay by Bank Transfer</h3>
+              <p className="text-sm text-muted-foreground">
+                Transfer your deposit using the bank details below, then upload your payment screenshot to complete the request.
+              </p>
+            </div>
+          )}
 
           {/* Bank Details */}
           <div className="bg-muted/50 rounded-xl p-4 space-y-3">
@@ -524,6 +540,8 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
             )}
           </div>
         </div>
+
+        <PolicyLinks className="px-1" />
 
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isLoading}>

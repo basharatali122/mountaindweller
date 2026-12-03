@@ -1,8 +1,16 @@
 import { Layout } from "@/components/layout/Layout";
 import { Mountain, Target, Lightbulb, Users, Award, TrendingUp, Heart } from "lucide-react";
 import { FadeIn, Stagger, StaggerItem, AuroraBackground, Tilt3D } from "@/components/anim/Primitives";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const About = () => {
+  usePageMeta({
+    title: "About Us | Mountain Dweller",
+    description:
+      "Mountain Dweller is a SECP-registered Pakistani skincare brand from Kasur, Punjab, offering quality-tested skincare and hair care products with delivery across Pakistan.",
+    path: "/about",
+  });
+
   return (
     <Layout>
       <section className="relative pt-36 pb-24 overflow-hidden bg-gradient-hero">

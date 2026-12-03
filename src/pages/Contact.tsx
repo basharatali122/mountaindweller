@@ -6,10 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Phone, MapPin, Send, Mountain, CheckCircle, Instagram, Facebook, Youtube } from "lucide-react";
+import { Mail, Phone, MapPin, Send, Mountain, CheckCircle, Instagram, Facebook, Youtube, MessageCircle } from "lucide-react";
 import { FadeIn, AuroraBackground, Tilt3D } from "@/components/anim/Primitives";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { SITE } from "@/lib/site";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const contactSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100),
@@ -22,6 +24,12 @@ const contactSchema = z.object({
 type ContactFormData = z.infer<typeof contactSchema>;
 
 const Contact = () => {
+  usePageMeta({
+    title: "Contact Us | Mountain Dweller",
+    description: `Contact Mountain Dweller for product questions and orders. Phone and WhatsApp ${SITE.phoneDisplay}, Kasur, Pakistan.`,
+    path: "/contact",
+  });
+
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -91,9 +99,9 @@ const Contact = () => {
               <Mail className="w-4 h-4 text-primary" /> Contact Us
             </span>
             <h1 className="font-display text-5xl md:text-7xl font-bold tracking-tight mb-6">
-              Start your <span className="text-gradient">journey today.</span>
+              Talk to our <span className="text-gradient">team.</span>
             </h1>
-            <p className="text-muted-foreground text-lg">Fill out the form and our team will reach out to guide you.</p>
+            <p className="text-muted-foreground text-lg">Questions about a product or your order? Send us a message and we will get back to you.</p>
           </FadeIn>
         </div>
       </section>
@@ -158,14 +166,15 @@ const Contact = () => {
                 <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Connect With Us</span>
                 <h2 className="font-display text-4xl font-bold tracking-tight mb-6">We're here to <span className="text-gradient">help.</span></h2>
                 <p className="text-muted-foreground text-lg mb-10 leading-relaxed">
-                  Have questions about our business opportunity or products? Our team is ready to assist you.
+                  Have questions about our products or your order? Our team is ready to assist you.
                 </p>
 
                 <div className="space-y-4 mb-10">
                   {[
-                    { icon: MapPin, label: "Location", value: "Kasur, Pakistan" },
-                    { icon: Phone, label: "Phone", value: "0330-4260609", href: "tel:03304260609" },
-                    { icon: Mail, label: "Email", value: "officialmountaidweller@gmail.com", href: "mailto:officialmountaidweller@gmail.com" },
+                    { icon: MapPin, label: "Registered Address", value: SITE.address },
+                    { icon: Phone, label: "Phone", value: SITE.phoneDisplay, href: SITE.telHref },
+                    { icon: MessageCircle, label: "WhatsApp", value: SITE.phoneDisplay, href: SITE.whatsappHref, external: true },
+                    { icon: Mail, label: "Email", value: SITE.email, href: SITE.emailHref },
                   ].map((item) => (
                     <div key={item.label} className="flex items-start gap-4 p-4 rounded-2xl bg-card border border-border hover-lift">
                       <div className="w-12 h-12 rounded-xl bg-gradient-primary flex items-center justify-center shrink-0 shadow-glow">
@@ -174,7 +183,13 @@ const Contact = () => {
                       <div>
                         <h3 className="font-semibold mb-1">{item.label}</h3>
                         {item.href ? (
-                          <a href={item.href} className="text-muted-foreground hover:text-primary transition-colors break-all">{item.value}</a>
+                          <a
+                            href={item.href}
+                            {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                            className="text-muted-foreground hover:text-primary transition-colors break-all"
+                          >
+                            {item.value}
+                          </a>
                         ) : <p className="text-muted-foreground">{item.value}</p>}
                       </div>
                     </div>
@@ -202,12 +217,37 @@ const Contact = () => {
                     <div className="absolute inset-0 bg-gradient-mesh opacity-40" />
                     <Mountain className="relative w-12 h-12 text-primary-glow mx-auto mb-3 animate-float" />
                     <p className="relative text-mountain-foreground/70 text-sm mb-2">Official Website</p>
-                    <p className="relative font-display text-2xl font-bold">mountaindweller.online</p>
+                    <a href={SITE.url} className="relative font-display text-2xl font-bold hover:text-primary-glow transition-colors">{SITE.domain}</a>
                   </div>
                 </Tilt3D>
               </div>
             </FadeIn>
           </div>
+        </div>
+      </section>
+
+      <section id="complaints" className="pb-24">
+        <div className="container mx-auto px-4">
+          <FadeIn className="max-w-4xl mx-auto bg-card rounded-3xl border border-border p-8 md:p-10 shadow-elegant">
+            <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Complaints &amp; Redressal</span>
+            <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight mb-4">Something wrong with your order?</h2>
+            <p className="text-muted-foreground leading-relaxed mb-6">
+              Email us at <a href={SITE.emailHref} className="text-primary underline underline-offset-2">{SITE.email}</a>,
+              call or WhatsApp <a href={SITE.telHref} className="text-primary underline underline-offset-2">{SITE.phoneDisplay}</a>,
+              or use the form above with your order number. We acknowledge every complaint within{" "}
+              <strong className="text-foreground">{SITE.complaintsAck}</strong> and aim to resolve it within{" "}
+              <strong className="text-foreground">{SITE.complaintsResolve}</strong>. Approved refunds are issued to
+              your original payment method.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild className="rounded-full bg-gradient-primary text-primary-foreground shadow-glow">
+                <a href="/complaints">Read our complaints process</a>
+              </Button>
+              <Button asChild variant="outline" className="rounded-full">
+                <a href="/refund-policy">Cancellation &amp; refund policy</a>
+              </Button>
+            </div>
+          </FadeIn>
         </div>
       </section>
     </Layout>

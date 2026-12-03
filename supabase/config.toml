@@ -10,7 +10,21 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.cloudinary-upload]
-verify_jwt = false
+verify_jwt = true
 
 [functions.get-cloudinary-config]
+verify_jwt = true
+
+[functions.safepay-create-checkout]
+verify_jwt = true
+
+[functions.safepay-create-product-checkout]
+verify_jwt = true
+
+[functions.safepay-verify]
+verify_jwt = true
+
+# Safepay sends no Supabase JWT; the webhook authenticates via the
+# X-SFPY-SIGNATURE HMAC-SHA512 signature checked in code.
+[functions.safepay-webhook]
 verify_jwt = false

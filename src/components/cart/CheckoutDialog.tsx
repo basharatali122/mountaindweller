@@ -15,7 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCart, CartItem } from "@/contexts/CartContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, MapPin, Phone, Building2, FileText } from "lucide-react";
+import { Loader2, MapPin, Phone, Building2, FileText, CreditCard, Wallet } from "lucide-react";
+import { PolicyLinks } from "@/components/legal/PolicyLinks";
 
 interface CheckoutDialogProps {
   open: boolean;
@@ -26,6 +27,13 @@ interface CheckoutDialogProps {
 export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogProps) => {
   const { items, clearCart, totalAmount } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
+  // Direct Safepay checkout stays hidden until the edge functions are deployed
+  // and a sandbox payment has passed; flip VITE_SAFEPAY_CHECKOUT_ENABLED=true
+  // in Vercel env to enable it. Wallet checkout is the live path until then.
+  const safepayCheckoutEnabled = import.meta.env.VITE_SAFEPAY_CHECKOUT_ENABLED === "true";
+  const [paymentMethod, setPaymentMethod] = useState<"safepay" | "wallet">(
+    safepayCheckoutEnabled ? "safepay" : "wallet",
+  );
   const [formData, setFormData] = useState({
     address: "",
     phone: "",
@@ -92,6 +100,40 @@ export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogPr
         quantity: item.quantity,
       }));
 
+      if (paymentMethod === "safepay") {
+        // Direct product checkout: the server creates a pending order priced
+        // from the database, then returns a Safepay hosted-checkout URL.
+        // The order is marked paid only after Safepay confirms payment
+        // (webhook / return-page verification), never from the browser alone.
+        const redirectUrl = `${window.location.origin}/safepay/return`;
+        const { data, error } = await supabase.functions.invoke("safepay-create-product-checkout", {
+          body: {
+            items: cartItems,
+            delivery_address: formData.address.trim(),
+            delivery_phone: formData.phone.trim(),
+            delivery_city: formData.city.trim(),
+            delivery_notes: formData.notes.trim() || null,
+            redirect_url: redirectUrl,
+          },
+        });
+
+        if (error) throw error;
+        const result = data as { url?: string; tracker?: string; order_id?: string; error?: string };
+        if (!result?.url) {
+          throw new Error(result?.error || "Could not start online payment");
+        }
+
+        if (result.tracker) {
+          sessionStorage.setItem("safepay_pending_tracker", result.tracker);
+        }
+        sessionStorage.setItem("safepay_pending_purpose", "product_order");
+        if (result.order_id) {
+          sessionStorage.setItem("safepay_pending_order_id", result.order_id);
+        }
+        window.location.href = result.url;
+        return;
+      }
+
       const { data, error } = await supabase.rpc("purchase_products", {
         p_user_id: session.user.id,
         p_items: cartItems,
@@ -118,11 +160,11 @@ export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogPr
       setFormData({ address: "", phone: "", city: "", notes: "" });
       onOpenChange(false);
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Checkout error:", error);
       toast({
         title: "Order Failed",
-        description: error.message || "Something went wrong. Please try again.",
+        description: (error instanceof Error ? error.message : undefined) || "Something went wrong. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -139,7 +181,7 @@ export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogPr
             Delivery Details
           </DialogTitle>
           <DialogDescription>
-            Please provide your delivery information to complete the order.
+            Provide your delivery information and choose how to pay. Delivery across Pakistan normally takes 3–5 business days after dispatch.
           </DialogDescription>
         </DialogHeader>
 
@@ -216,6 +258,50 @@ export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogPr
             </div>
           </div>
 
+          <div className="space-y-2">
+            <Label>Payment Method *</Label>
+            <div className="grid grid-cols-1 gap-2">
+              {safepayCheckoutEnabled && (
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("safepay")}
+                className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
+                  paymentMethod === "safepay" ? "border-primary bg-primary/5" : "border-border hover:bg-secondary/50"
+                }`}
+                aria-pressed={paymentMethod === "safepay"}
+              >
+                <CreditCard className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                <span>
+                  <span className="block font-medium text-sm">Pay online (Safepay)</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Debit/credit card or wallet on Safepay's secure checkout. Your order is
+                    confirmed once Safepay verifies the payment.
+                  </span>
+                </span>
+              </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("wallet")}
+                className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
+                  paymentMethod === "wallet" ? "border-primary bg-primary/5" : "border-border hover:bg-secondary/50"
+                }`}
+                aria-pressed={paymentMethod === "wallet"}
+              >
+                <Wallet className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                <span>
+                  <span className="block font-medium text-sm">Pay from wallet balance</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Deducted from your Mountain Dweller wallet. Add funds first from your
+                    dashboard if your balance is low.
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <PolicyLinks />
+
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
               type="button"
@@ -232,7 +318,7 @@ export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogPr
                   Processing...
                 </>
               ) : (
-                "Confirm Order"
+                paymentMethod === "safepay" ? "Continue to Safepay" : "Confirm Order"
               )}
             </Button>
           </DialogFooter>

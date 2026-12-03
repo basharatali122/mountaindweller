@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, CreditCard } from "lucide-react";
+import { PolicyLinks } from "@/components/legal/PolicyLinks";
 
 interface SafepayCheckoutDialogProps {
   userId: string;
@@ -79,7 +80,7 @@ export function SafepayCheckoutDialog({ userId }: SafepayCheckoutDialogProps) {
         <DialogHeader>
           <DialogTitle>Pay Online with SafePay</DialogTitle>
           <DialogDescription>
-            Add funds to your wallet instantly using debit/credit card or wallet via SafePay's secure checkout.
+            Add funds to your wallet using debit/credit card or wallet via Safepay's secure checkout. Your wallet is credited after Safepay confirms the payment.
           </DialogDescription>
         </DialogHeader>
 
@@ -97,10 +98,12 @@ export function SafepayCheckoutDialog({ userId }: SafepayCheckoutDialogProps) {
               disabled={isLoading}
             />
             <p className="text-xs text-muted-foreground">
-              Minimum Rs. 100. You will be redirected to SafePay to complete the payment. Your wallet will be credited automatically when the payment succeeds.
+              Minimum Rs. 100. You will be redirected to Safepay to complete the payment. Your wallet is credited automatically once Safepay confirms the payment — you do not need to keep this page open.
             </p>
           </div>
         </div>
+
+        <PolicyLinks className="px-1" />
 
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isLoading}>

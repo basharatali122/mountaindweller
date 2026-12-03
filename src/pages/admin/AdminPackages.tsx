@@ -30,7 +30,7 @@ interface Package {
   name: string;
   investment_amount: number;
   bonus_amount: number;
-  features: any;
+  features: string[] | null;
   is_active: boolean;
   created_at: string;
 }

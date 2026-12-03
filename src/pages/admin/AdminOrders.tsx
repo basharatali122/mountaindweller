@@ -48,6 +48,9 @@ interface Order {
   delivery_phone?: string;
   delivery_city?: string;
   delivery_notes?: string;
+  payment_method?: string | null;
+  payment_status?: string;
+  safepay_tracker?: string | null;
 }
 
 const ORDER_STATUSES = [
@@ -134,7 +137,7 @@ const AdminOrders = () => {
         title: "Status Updated",
         description: `Order status changed to ${newStatus}`,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error updating order status:", error);
       toast({
         title: "Error",
@@ -163,6 +166,17 @@ const AdminOrders = () => {
     if (statusConfig) {
       return <Badge className={statusConfig.color}>{statusConfig.label}</Badge>;
     }
+    return <Badge variant="outline">{status}</Badge>;
+  };
+
+  const getPaymentBadge = (order: Order) => {
+    const status = order.payment_status || "paid";
+    const method = order.payment_method === "safepay" ? "Safepay" : order.payment_method === "bank_transfer" ? "Bank" : "Wallet";
+    if (status === "paid") return <Badge className="bg-green-500/10 text-green-600 border-green-500/20">Paid · {method}</Badge>;
+    if (status === "unpaid") return <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">Unpaid · {method}</Badge>;
+    if (status === "failed") return <Badge className="bg-red-500/10 text-red-600 border-red-500/20">Payment Failed</Badge>;
+    if (status === "refunded" || status === "partially_refunded") return <Badge className="bg-orange-500/10 text-orange-600 border-orange-500/20">{status === "refunded" ? "Refunded" : "Part Refunded"}</Badge>;
+    if (status === "disputed") return <Badge className="bg-red-500/10 text-red-600 border-red-500/20">Disputed</Badge>;
     return <Badge variant="outline">{status}</Badge>;
   };
 
@@ -288,7 +302,12 @@ const AdminOrders = () => {
                         Rs. {order.total_amount.toLocaleString()}
                       </span>
                     </TableCell>
-                    <TableCell>{getStatusBadge(order.status)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1 items-start">
+                        {getStatusBadge(order.status)}
+                        {getPaymentBadge(order)}
+                      </div>
+                    </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Select 
                         value={order.status} 

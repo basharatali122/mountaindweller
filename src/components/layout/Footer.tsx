@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
-import { Mail, Phone, MapPin, Facebook, Instagram, Youtube, Sparkles } from "lucide-react";
+import { Mail, Phone, MapPin, Facebook, Instagram, Youtube, Sparkles, MessageCircle } from "lucide-react";
 import logo from "@/assets/logo.jpg";
+import { SITE } from "@/lib/site";
 
 export function Footer() {
   return (
@@ -17,7 +18,7 @@ export function Footer() {
               <span className="font-display text-xl font-bold">MountainDweller</span>
             </Link>
             <p className="text-mountain-foreground/70 text-sm leading-relaxed">
-              The next generation network. Premium products, transparent earnings, unlimited potential.
+              Premium skincare and hair care, made for Pakistan. Quality-tested products with delivery across the country.
             </p>
             <div className="flex gap-2">
               {[
@@ -38,10 +39,10 @@ export function Footer() {
             <h4 className="font-display text-sm uppercase tracking-wider mb-5 text-mountain-foreground/60">Explore</h4>
             <ul className="space-y-3">
               {[
-                { href: "/about", label: "About Us" },
-                { href: "/business-plan", label: "Business Plan" },
-                { href: "/packages", label: "Packages" },
                 { href: "/products", label: "Products" },
+                { href: "/about", label: "About Us" },
+                { href: "/packages", label: "Packages" },
+                { href: "/business-plan", label: "Business Plan" },
                 { href: "/contact", label: "Contact" },
               ].map((link) => (
                 <li key={link.href}>
@@ -60,6 +61,8 @@ export function Footer() {
                 { href: "/privacy-policy", label: "Privacy Policy" },
                 { href: "/terms-and-conditions", label: "Terms and Conditions" },
                 { href: "/refund-policy", label: "Cancellation & Refund Policy" },
+                { href: "/shipping-and-cancellation-policy", label: "Shipping & Cancellation Policy" },
+                { href: "/complaints", label: "Complaints & Redressal" },
                 { href: "/ownership", label: "Ownership Statement" },
               ].map((link) => (
                 <li key={link.href}>
@@ -74,21 +77,22 @@ export function Footer() {
           <div>
             <h4 className="font-display text-sm uppercase tracking-wider mb-5 text-mountain-foreground/60">Contact</h4>
             <ul className="space-y-4">
-              <li className="flex items-start gap-3"><MapPin className="w-5 h-5 text-primary-glow shrink-0 mt-0.5" /><span className="text-mountain-foreground/70 text-sm">Kasur, Pakistan</span></li>
-              <li className="flex items-center gap-3"><Phone className="w-5 h-5 text-primary-glow shrink-0" /><a href="tel:03304260609" className="text-mountain-foreground/70 hover:text-primary-glow text-sm">0330-4260609</a></li>
-              <li className="flex items-center gap-3"><Mail className="w-5 h-5 text-primary-glow shrink-0" /><a href="mailto:officialmountaidweller@gmail.com" className="text-mountain-foreground/70 hover:text-primary-glow text-sm break-all">officialmountaidweller@gmail.com</a></li>
+              <li className="flex items-start gap-3"><MapPin className="w-5 h-5 text-primary-glow shrink-0 mt-0.5" /><span className="text-mountain-foreground/70 text-sm">{SITE.address}</span></li>
+              <li className="flex items-center gap-3"><Phone className="w-5 h-5 text-primary-glow shrink-0" /><a href={SITE.telHref} className="text-mountain-foreground/70 hover:text-primary-glow text-sm">{SITE.phoneDisplay}</a></li>
+              <li className="flex items-center gap-3"><MessageCircle className="w-5 h-5 text-primary-glow shrink-0" /><a href={SITE.whatsappHref} target="_blank" rel="noopener noreferrer" className="text-mountain-foreground/70 hover:text-primary-glow text-sm">WhatsApp us</a></li>
+              <li className="flex items-center gap-3"><Mail className="w-5 h-5 text-primary-glow shrink-0" /><a href={SITE.emailHref} className="text-mountain-foreground/70 hover:text-primary-glow text-sm break-all">{SITE.email}</a></li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-white/10 mt-16 pt-8 space-y-4">
           <p className="text-mountain-foreground/60 text-xs leading-relaxed max-w-3xl">
-            MOUNTAINDWELLER (PRIVATE) LIMITED — a private limited company registered with the
+            {SITE.legalName} — a private limited company registered with the
             Securities and Exchange Commission of Pakistan (SECP). Incorporation / UIN:{" "}
-            <strong>0346050</strong> · FBR NTN: <strong>J466026</strong> · Incorporated 17 July 2026 ·
-            House No. 25, Street 11, Noor Shah Wali Road, Kasur, Punjab, Pakistan.{" "}
+            <strong>{SITE.secpCuin}</strong> · FBR NTN: <strong>{SITE.ntn}</strong> · Incorporated {SITE.incorporated} ·
+            {SITE.address}.{" "}
             <a
-              href="https://leap.secp.gov.pk/#/verify-company-info/0346050"
+              href={SITE.secpVerifyUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary-glow hover:underline"
@@ -101,7 +105,7 @@ export function Footer() {
               <Sparkles className="w-4 h-4 text-primary-glow" />
               © 2026 MOUNTAINDWELLER (PRIVATE) LIMITED. All rights reserved.
             </p>
-            <p className="text-mountain-foreground/50 text-sm">mountaindweller.online</p>
+            <a href={SITE.url} className="text-mountain-foreground/50 hover:text-primary-glow text-sm transition-colors">{SITE.domain}</a>
           </div>
         </div>
       </div>

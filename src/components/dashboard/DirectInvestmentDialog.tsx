@@ -15,6 +15,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Banknote, CheckCircle, TrendingUp, AlertCircle } from "lucide-react";
+import { PolicyLinks } from "@/components/legal/PolicyLinks";
+import { EarningsDisclaimer } from "@/components/legal/EarningsDisclaimer";
 
 interface DirectInvestmentDialogProps {
   userId: string;
@@ -87,11 +89,11 @@ export const DirectInvestmentDialog = ({
       
       setOpen(false);
       onSuccess();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Investment error:", error);
       toast({
         title: "Investment Failed",
-        description: error.message || "Something went wrong. Please try again.",
+        description: (error instanceof Error ? error.message : undefined) || "Something went wrong. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -132,7 +134,7 @@ export const DirectInvestmentDialog = ({
             Direct Investment
           </DialogTitle>
           <DialogDescription>
-            Invest without buying a package. Your referrer earns bonus rewards!
+            Add a direct amount from your wallet without buying a starter kit. Referral bonuses on this amount are shown below.
           </DialogDescription>
         </DialogHeader>
 
@@ -200,10 +202,13 @@ export const DirectInvestmentDialog = ({
               <span className="font-medium text-accent">Referral Bonuses</span>
             </div>
             <div className="text-xs text-muted-foreground space-y-1">
-              <p>• Level 1 referrer gets <strong>10%</strong> of your investment</p>
-              <p>• Level 2 referrer gets <strong>5%</strong> of your investment</p>
+              <p>• Level 1 referrer gets <strong>10%</strong> of the amount</p>
+              <p>• Level 2 referrer gets <strong>5%</strong> of the amount</p>
             </div>
           </div>
+
+          <EarningsDisclaimer />
+          <PolicyLinks />
         </div>
 
         <DialogFooter>

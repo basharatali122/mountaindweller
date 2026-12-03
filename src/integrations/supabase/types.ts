@@ -162,34 +162,49 @@ export type Database = {
       }
       orders: {
         Row: {
+          bonus_credited: boolean
           created_at: string
           delivery_address: string | null
           delivery_city: string | null
           delivery_notes: string | null
           delivery_phone: string | null
           id: string
+          paid_at: string | null
+          payment_method: string | null
+          payment_status: string
+          safepay_tracker: string | null
           status: string
           total_amount: number
           user_id: string
         }
         Insert: {
+          bonus_credited?: boolean
           created_at?: string
           delivery_address?: string | null
           delivery_city?: string | null
           delivery_notes?: string | null
           delivery_phone?: string | null
           id?: string
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          safepay_tracker?: string | null
           status?: string
           total_amount: number
           user_id: string
         }
         Update: {
+          bonus_credited?: boolean
           created_at?: string
           delivery_address?: string | null
           delivery_city?: string | null
           delivery_notes?: string | null
           delivery_phone?: string | null
           id?: string
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          safepay_tracker?: string | null
           status?: string
           total_amount?: number
           user_id?: string
@@ -419,7 +434,10 @@ export type Database = {
           credited: boolean
           id: string
           order_id: string
+          order_uuid: string | null
+          purpose: string
           raw: Json | null
+          reversed: boolean
           status: string
           tracker: string
           updated_at: string
@@ -431,7 +449,10 @@ export type Database = {
           credited?: boolean
           id?: string
           order_id: string
+          order_uuid?: string | null
+          purpose?: string
           raw?: Json | null
+          reversed?: boolean
           status?: string
           tracker: string
           updated_at?: string
@@ -443,11 +464,52 @@ export type Database = {
           credited?: boolean
           id?: string
           order_id?: string
+          order_uuid?: string | null
+          purpose?: string
           raw?: Json | null
+          reversed?: boolean
           status?: string
           tracker?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safepay_transactions_order_uuid_fkey"
+            columns: ["order_uuid"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      safepay_webhook_events: {
+        Row: {
+          created_at: string
+          event_id: string
+          event_type: string | null
+          id: string
+          payload: Json | null
+          processed_at: string | null
+          tracker: string | null
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          event_type?: string | null
+          id?: string
+          payload?: Json | null
+          processed_at?: string | null
+          tracker?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          event_type?: string | null
+          id?: string
+          payload?: Json | null
+          processed_at?: string | null
+          tracker?: string | null
         }
         Relationships: []
       }
@@ -580,6 +642,16 @@ export type Database = {
         Args: { p_amount: number; p_description?: string; p_user_id: string }
         Returns: Json
       }
+      create_pending_product_order: {
+        Args: {
+          p_delivery_address: string
+          p_delivery_city: string
+          p_delivery_notes?: string
+          p_delivery_phone: string
+          p_items: Json
+        }
+        Returns: Json
+      }
       credit_safepay_payment: {
         Args: { p_raw?: Json; p_status: string; p_tracker: string }
         Returns: Json
@@ -615,6 +687,10 @@ export type Database = {
         Args: { p_package_id: string; p_user_id: string }
         Returns: Json
       }
+      mark_safepay_order_paid: {
+        Args: { p_raw?: Json; p_status: string; p_tracker: string }
+        Returns: Json
+      }
       purchase_products: {
         Args: {
           p_delivery_address?: string
@@ -626,6 +702,10 @@ export type Database = {
         }
         Returns: Json
       }
+      reverse_safepay_payment: {
+        Args: { p_raw?: Json; p_status: string; p_tracker: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "user"
@@ -635,6 +715,7 @@ export type Database = {
         | "referral_bonus"
         | "withdrawal"
         | "purchase"
+        | "refund"
       withdrawal_status: "pending" | "approved" | "rejected"
     }
     CompositeTypes: {
