@@ -411,6 +411,70 @@ const Index = () => {
         </div>
       </section>
 
+      {/* BECOME A DISTRIBUTOR — product-focused entry point. Plan details
+          (ranks, bonuses) live behind member login; nothing here promises
+          earnings. */}
+      <section className="relative py-24 overflow-hidden">
+        <div className="container mx-auto px-4">
+          <FadeIn className="max-w-3xl mx-auto text-center mb-12">
+            <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Sell Mountain Dweller</span>
+            <h2 className="font-display text-4xl md:text-5xl font-bold tracking-tight mb-6">
+              Become a <span className="text-gradient">distributor.</span>
+            </h2>
+            <p className="text-muted-foreground text-lg leading-relaxed">
+              Distributors buy Mountain Dweller starter kits — bundles of our skincare and hair
+              care products — and sell them to customers in their own city, with delivery,
+              returns and customer support handled by our team.
+            </p>
+          </FadeIn>
+
+          <Stagger className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-12">
+            {[
+              {
+                icon: ShoppingBag,
+                title: "Start with products",
+                desc: "Choose a starter kit and see exactly which products it includes and what it costs, before you pay anything.",
+              },
+              {
+                icon: Truck,
+                title: "We handle delivery",
+                desc: "Orders are dispatched from Kasur with delivery across Pakistan, and unsold unopened products are covered by our buy-back terms.",
+              },
+              {
+                icon: BadgeCheck,
+                title: "Full details for members",
+                desc: "Registered members can view the complete distributor plan, manage orders and track their team from their dashboard.",
+              },
+            ].map((item) => (
+              <StaggerItem key={item.title}>
+                <div className="h-full rounded-3xl p-8 bg-card border border-border hover-lift text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-primary flex items-center justify-center mx-auto mb-5 shadow-glow">
+                    <item.icon className="w-7 h-7 text-white" />
+                  </div>
+                  <h3 className="font-display text-lg font-bold mb-2">{item.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{item.desc}</p>
+                </div>
+              </StaggerItem>
+            ))}
+          </Stagger>
+
+          <FadeIn className="text-center">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Button asChild size="lg" className="rounded-full bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow h-14 px-8 text-base group">
+                <Link to="/auth?tab=signup&next=/business-plan">Become a Distributor <ArrowRight className="ml-1 w-5 h-5 group-hover:translate-x-1 transition-transform" /></Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="rounded-full h-14 px-8 text-base">
+                <Link to="/packages">View Starter Kits</Link>
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground mt-4">
+              Creating an account is free. You can review the full distributor plan inside your
+              account before buying any kit.
+            </p>
+          </FadeIn>
+        </div>
+      </section>
+
       {/* FINAL CTA */}
       <section className="relative py-32 overflow-hidden">
         <div className="container mx-auto px-4">

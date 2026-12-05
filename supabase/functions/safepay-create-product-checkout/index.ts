@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
         .from("orders")
         .update({ payment_status: "failed" })
         .eq("id", order.order_id)
-        .eq("payment_status", "unpaid");
+        .eq("payment_status", "pending");
       return json({ error: "Could not start online payment. Please try again." }, 502);
     }
 
@@ -128,10 +128,10 @@ Deno.serve(async (req) => {
     const { error: insertError } = await service.from("safepay_transactions").insert({
       user_id: user.id,
       tracker,
-      order_id: merchantOrderId,
-      order_uuid: order.order_id,
-      amount: order.total_amount,
-      status: "pending",
+      order_id: order.order_id,
+      merchant_order_id: merchantOrderId,
+      amount_pkr: order.total_amount,
+      state: "pending",
       purpose: "product_order",
       raw,
     });

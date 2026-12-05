@@ -33,7 +33,9 @@ interface User {
   phone: string | null;
   city: string | null;
   referral_code: string;
-  rank: string | null;
+  rank_id: string | null;
+  rank_name?: string;
+  lc_balance: number;
   team_count: number;
   created_at: string;
   isAdmin?: boolean;
@@ -75,13 +77,20 @@ const AdminUsers = () => {
         .from("wallets")
         .select("user_id, balance");
 
+      // Fetch rank names (v2 stores rank_id on profiles)
+      const { data: ranks } = await supabase
+        .from("ranks")
+        .select("id, name");
+
       const adminUserIds = new Set(adminRoles?.map(r => r.user_id) || []);
       const walletMap = new Map(wallets?.map(w => [w.user_id, w.balance]) || []);
+      const rankMap = new Map(ranks?.map(r => [r.id, r.name]) || []);
 
       const usersWithRoles = (profiles || []).map(p => ({
         ...p,
         isAdmin: adminUserIds.has(p.id),
         walletBalance: walletMap.get(p.id) || 0,
+        rank_name: p.rank_id ? rankMap.get(p.rank_id) || "Member" : "Member",
       }));
 
       setUsers(usersWithRoles);
@@ -226,7 +235,7 @@ const AdminUsers = () => {
                 </TableCell>
                 <TableCell>{user.team_count}</TableCell>
                 <TableCell>
-                  <Badge variant="secondary">{user.rank || "Member"}</Badge>
+                  <Badge variant="secondary">{user.rank_name || "Member"} · {user.lc_balance} LC</Badge>
                 </TableCell>
                 <TableCell>
                   {user.isAdmin ? (

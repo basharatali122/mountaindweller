@@ -6,13 +6,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { TeamMembersList } from "@/components/dashboard/TeamMembersList";
 import { TransactionHistory } from "@/components/dashboard/TransactionHistory";
-import { RankProgress } from "@/components/dashboard/RankProgress";
 import { EditProfileDialog } from "@/components/dashboard/EditProfileDialog";
 import { WithdrawalRequestDialog } from "@/components/dashboard/WithdrawalRequestDialog";
 import { ReferralEarnings } from "@/components/dashboard/ReferralEarnings";
 import { UserDepositRequestDialog } from "@/components/dashboard/UserDepositRequestDialog";
 import { DepositHistory } from "@/components/dashboard/DepositHistory";
-import { DirectInvestmentDialog } from "@/components/dashboard/DirectInvestmentDialog";
+import { RankProgress, type RankProgressData } from "@/components/dashboard/RankProgress";
 import { SafepayCheckoutDialog } from "@/components/dashboard/SafepayCheckoutDialog";
 import { 
   Wallet, 
@@ -23,6 +22,7 @@ import {
   LogOut, 
   ArrowUpRight,
   Award,
+  ShoppingBag,
   Mountain
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
@@ -34,7 +34,9 @@ interface Profile {
   phone: string | null;
   city: string | null;
   referral_code: string;
-  rank: string | null;
+  rank_id: string | null;
+  lc_balance: number;
+  current_package_id: string | null;
   team_count: number;
 }
 
@@ -51,6 +53,7 @@ const Dashboard = () => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [rankProgress, setRankProgress] = useState<RankProgressData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -165,6 +168,11 @@ const Dashboard = () => {
 
       if (walletError) throw walletError;
       setWallet(walletData);
+
+      // Rank, LC and next-rank requirements from the v2 progress RPC.
+      const { data: progressData } = await supabase.rpc("get_my_rank_progress");
+      const progress = progressData as unknown as RankProgressData | null;
+      if (progress?.success) setRankProgress(progress);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -283,7 +291,10 @@ const Dashboard = () => {
                 <div>
                   <p className="text-sm text-muted-foreground">Current Rank</p>
                   <p className="font-display text-2xl font-bold text-foreground">
-                    {profile?.rank || "Member"}
+                    {rankProgress?.current_rank?.name || "Member"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(rankProgress?.lc_balance ?? profile?.lc_balance ?? 0).toLocaleString()} LC
                   </p>
                 </div>
               </div>
@@ -346,13 +357,12 @@ const Dashboard = () => {
                       <span className="text-xs">Buy Package</span>
                     </Button>
                   </Link>
-                  <DirectInvestmentDialog
-                    userId={user?.id || ""}
-                    walletBalance={wallet?.balance || 0}
-                    hasPackage={false}
-                    hasInvestment={false}
-                    onSuccess={fetchData}
-                  />
+                  <Link to="/products">
+                    <Button variant="outline" className="w-full h-auto flex-col py-4 gap-2">
+                      <ShoppingBag className="w-5 h-5" />
+                      <span className="text-xs">Shop Products</span>
+                    </Button>
+                  </Link>
                   <WithdrawalRequestDialog
                     userId={user?.id || ""}
                     walletBalance={wallet?.balance || 0}
@@ -427,10 +437,7 @@ const Dashboard = () => {
               <ReferralEarnings userId={user?.id || ""} />
 
               {/* Rank Progress */}
-              <RankProgress 
-                currentRank={profile?.rank || "Member"} 
-                teamCount={profile?.team_count || 0} 
-              />
+              <RankProgress progress={rankProgress} />
             </div>
           </div>
         </div>

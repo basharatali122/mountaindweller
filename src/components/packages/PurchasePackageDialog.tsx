@@ -7,8 +7,10 @@ import { PackageOrderDialog } from "./PackageOrderDialog";
 interface PurchasePackageDialogProps {
   packageId: string;
   packageName: string;
-  investmentAmount: number;
-  bonusAmount: number;
+  pricePkr: number;
+  level1Bonus: number;
+  level2Bonus: number;
+  lcValue: number;
   walletBalance: number;
   isLoggedIn: boolean;
   hasPackage: boolean;
@@ -19,8 +21,10 @@ interface PurchasePackageDialogProps {
 export const PurchasePackageDialog = ({
   packageId,
   packageName,
-  investmentAmount,
-  bonusAmount,
+  pricePkr,
+  level1Bonus,
+  level2Bonus,
+  lcValue,
   walletBalance,
   isLoggedIn,
   hasPackage,
@@ -37,14 +41,14 @@ export const PurchasePackageDialog = ({
         description: "Please login to purchase a starter kit.",
         variant: "destructive",
       });
-      window.location.href = "/auth";
+      window.location.href = "/auth?next=/packages";
       return;
     }
 
-    if (walletBalance < investmentAmount) {
+    if (walletBalance < pricePkr) {
       toast({
         title: "Insufficient Balance",
-        description: `You need ${investmentAmount.toLocaleString()} PKR to purchase this starter kit. Your current balance is ${walletBalance.toLocaleString()} PKR. Add funds from your dashboard with Pay Online (Safepay) or bank transfer, then complete your purchase.`,
+        description: `You need ${pricePkr.toLocaleString()} PKR to purchase this starter kit. Your current balance is ${walletBalance.toLocaleString()} PKR. Add funds from your dashboard with Pay Online (Safepay) or bank transfer, then complete your purchase.`,
         variant: "destructive",
       });
       return;
@@ -62,7 +66,7 @@ export const PurchasePackageDialog = ({
             : "bg-primary text-primary-foreground hover:bg-primary/90"
         }`}
         size="lg"
-        onClick={() => window.location.href = "/auth"}
+        onClick={() => window.location.href = "/auth?next=/packages"}
       >
         Login to Purchase
         <ArrowRight className="ml-2 w-5 h-5" />
@@ -103,7 +107,10 @@ export const PurchasePackageDialog = ({
         onOpenChange={setShowOrderDialog}
         packageId={packageId}
         packageName={packageName}
-        packageAmount={investmentAmount}
+        packageAmount={pricePkr}
+        level1Bonus={level1Bonus}
+        level2Bonus={level2Bonus}
+        lcValue={lcValue}
         onSuccess={onSuccess}
       />
     </>

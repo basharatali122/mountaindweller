@@ -17,10 +17,11 @@ import { Wallet } from "lucide-react";
 import { z } from "zod";
 
 const withdrawalSchema = z.object({
-  amount: z.number().min(100, "Minimum withdrawal is 100 PKR"),
+  amount: z.number().min(1000, "Minimum withdrawal is 1,000 PKR"),
   bank_name: z.string().trim().min(1, "Bank name is required").max(100, "Bank name must be less than 100 characters"),
   account_title: z.string().trim().min(1, "Account title is required").max(100, "Account title must be less than 100 characters"),
   account_number: z.string().trim().min(1, "Account number is required").max(50, "Account number must be less than 50 characters"),
+  cnic: z.string().trim().regex(/^[0-9]{13}$/, "Enter your 13-digit CNIC number (without dashes)"),
 });
 
 interface WithdrawalRequestDialogProps {
@@ -30,7 +31,8 @@ interface WithdrawalRequestDialogProps {
 }
 
 export const WithdrawalRequestDialog = ({
-  userId,
+  // userId kept for call-site compatibility; the RPC uses auth.uid().
+  userId: _userId,
   walletBalance,
   onSuccess,
 }: WithdrawalRequestDialogProps) => {
@@ -43,6 +45,7 @@ export const WithdrawalRequestDialog = ({
     bank_name: "",
     account_title: "",
     account_number: "",
+    cnic: "",
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -72,6 +75,7 @@ export const WithdrawalRequestDialog = ({
       bank_name: formData.bank_name,
       account_title: formData.account_title,
       account_number: formData.account_number,
+      cnic: formData.cnic.replace(/-/g, ""),
     });
 
     if (!result.success) {
@@ -88,19 +92,39 @@ export const WithdrawalRequestDialog = ({
     setIsLoading(true);
 
     try {
-      const { error } = await supabase.from("withdrawals").insert({
-        user_id: userId,
-        amount: result.data.amount,
-        bank_name: result.data.bank_name,
-        account_title: result.data.account_title,
-        account_number: result.data.account_number,
+      // v2: create_withdrawal holds the amount, enforces the minimum and
+      // the 7-day credit-maturity rule, and saves payout details (CNIC).
+      const { data, error } = await supabase.rpc("create_withdrawal", {
+        p_amount: Math.round(result.data.amount),
+        p_bank_name: result.data.bank_name,
+        p_account_title: result.data.account_title,
+        p_account_number: result.data.account_number,
+        p_cnic: result.data.cnic,
       });
 
       if (error) throw error;
 
+      const rpcResult = data as {
+        success: boolean;
+        error?: string;
+        available?: number;
+        minimum?: number;
+      };
+      if (!rpcResult.success) {
+        const message =
+          rpcResult.error === "below_minimum"
+            ? `Minimum withdrawal is ${(rpcResult.minimum ?? 1000).toLocaleString()} PKR.`
+            : rpcResult.error === "insufficient_available_balance"
+              ? `Only ${(rpcResult.available ?? 0).toLocaleString()} PKR is withdrawable right now. Recent bonuses become withdrawable 7 days after credit.`
+              : rpcResult.error === "cnic_required"
+                ? "A valid CNIC is required before your first withdrawal."
+                : rpcResult.error || "Withdrawal request failed.";
+        throw new Error(message);
+      }
+
       toast({
         title: "Withdrawal requested",
-        description: "Your withdrawal request has been submitted for review.",
+        description: "Your withdrawal request has been submitted for review. The amount is held until it is paid or released.",
       });
 
       setFormData({
@@ -108,6 +132,7 @@ export const WithdrawalRequestDialog = ({
         bank_name: "",
         account_title: "",
         account_number: "",
+        cnic: "",
       });
       setOpen(false);
       onSuccess();
@@ -115,7 +140,7 @@ export const WithdrawalRequestDialog = ({
       console.error("Error submitting withdrawal:", error);
       toast({
         title: "Error",
-        description: "Failed to submit withdrawal request. Please try again.",
+        description: (error instanceof Error ? error.message : undefined) || "Failed to submit withdrawal request. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -135,7 +160,8 @@ export const WithdrawalRequestDialog = ({
         <DialogHeader>
           <DialogTitle>Request Withdrawal</DialogTitle>
           <DialogDescription>
-            Enter your bank details and amount to withdraw. Available balance:{" "}
+            Enter your bank details and amount to withdraw. Minimum withdrawal is 1,000 PKR, and
+            bonuses become withdrawable 7 days after credit. Wallet balance:{" "}
             <span className="font-semibold">{walletBalance.toLocaleString()} PKR</span>
           </DialogDescription>
         </DialogHeader>
@@ -150,7 +176,7 @@ export const WithdrawalRequestDialog = ({
                 value={formData.amount}
                 onChange={handleChange}
                 placeholder="Enter amount"
-                min="100"
+                min="1000"
                 max={walletBalance}
                 className={errors.amount ? "border-destructive" : ""}
               />
@@ -200,6 +226,24 @@ export const WithdrawalRequestDialog = ({
                 <p className="text-sm text-destructive">{errors.account_number}</p>
               )}
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="cnic">CNIC Number *</Label>
+              <Input
+                id="cnic"
+                name="cnic"
+                value={formData.cnic}
+                onChange={handleChange}
+                placeholder="35202-1234567-1"
+                className={errors.cnic ? "border-destructive" : ""}
+              />
+              {errors.cnic ? (
+                <p className="text-sm text-destructive">{errors.cnic}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Required before your first withdrawal. Payouts go only to an account in your own name.
+                </p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button
@@ -210,7 +254,7 @@ export const WithdrawalRequestDialog = ({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isLoading || walletBalance < 100}>
+            <Button type="submit" disabled={isLoading || walletBalance < 1000}>
               {isLoading ? "Submitting..." : "Submit Request"}
             </Button>
           </DialogFooter>

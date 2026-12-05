@@ -13,7 +13,9 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/about", label: "About" },
-  { href: "/business-plan", label: "Plan" },
+  // The distributor business plan is members-only; logged-out visitors do
+  // not see this link (they get the "Become a Distributor" entry point).
+  { href: "/business-plan", label: "Plan", membersOnly: true },
   { href: "/packages", label: "Packages" },
   { href: "/products", label: "Products" },
   { href: "/contact", label: "Contact" },
@@ -41,6 +43,8 @@ export function Navbar() {
 
   const handleLogout = async () => { await supabase.auth.signOut(); navigate("/"); };
 
+  const visibleLinks = navLinks.filter((link) => !link.membersOnly || user);
+
   return (
     <motion.header
       initial={{ y: -80, opacity: 0 }}
@@ -67,7 +71,7 @@ export function Navbar() {
           </Link>
 
           <nav className="hidden lg:flex items-center gap-1 glass rounded-full px-2 py-1.5 border border-border/60">
-            {navLinks.map((link) => (
+            {visibleLinks.map((link) => (
               <Link
                 key={link.href}
                 to={link.href}
@@ -101,9 +105,9 @@ export function Navbar() {
             ) : (
               <>
                 <Link to="/auth"><Button variant="ghost" className="rounded-full">Login</Button></Link>
-                <Link to="/auth">
+                <Link to="/auth?tab=signup&next=/business-plan">
                   <Button className="rounded-full bg-gradient-primary text-primary-foreground hover:opacity-90 shadow-glow gap-2">
-                    <Sparkles className="w-4 h-4" /> Join Now
+                    <Sparkles className="w-4 h-4" /> Become a Distributor
                   </Button>
                 </Link>
               </>
@@ -129,7 +133,7 @@ export function Navbar() {
             className="lg:hidden glass-strong border-t border-border/60 overflow-hidden"
           >
             <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
-              {navLinks.map((link, i) => (
+              {visibleLinks.map((link, i) => (
                 <motion.div
                   key={link.href}
                   initial={{ opacity: 0, x: -20 }}
@@ -164,8 +168,8 @@ export function Navbar() {
               ) : (
                 <>
                   <Link to="/auth" onClick={() => setIsOpen(false)}><Button variant="outline" className="w-full mt-2 rounded-full">Login</Button></Link>
-                  <Link to="/auth" onClick={() => setIsOpen(false)}>
-                    <Button className="w-full mt-2 rounded-full bg-gradient-primary text-primary-foreground shadow-glow">Join Now</Button>
+                  <Link to="/auth?tab=signup&next=/business-plan" onClick={() => setIsOpen(false)}>
+                    <Button className="w-full mt-2 rounded-full bg-gradient-primary text-primary-foreground shadow-glow">Become a Distributor</Button>
                   </Link>
                 </>
               )}

@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     // Owner scoping: a user may only verify their own trackers.
     const { data: tx, error: txError } = await service
       .from("safepay_transactions")
-      .select("id, user_id, tracker, order_id, order_uuid, amount, status, purpose")
+      .select("id, user_id, tracker, order_id, merchant_order_id, amount_pkr, state, purpose")
       .eq("tracker", tracker)
       .maybeSingle();
     if (txError) {
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     if (!tx) return json({ error: "Payment reference not found" }, 404);
     if (tx.user_id !== user.id) return json({ error: "Unauthorized" }, 403);
 
-    const purpose = tx.purpose === "product_order" ? "product_order" : "wallet_topup";
+    const purpose = tx.purpose === "wallet_topup" ? "wallet_topup" : "product_order";
 
     // Server-side truth from Safepay.
     const data = await fetchSafepayTracker(tracker);
@@ -77,10 +77,10 @@ Deno.serve(async (req) => {
     // Amount / currency / order integrity: credit only from our DB row,
     // and only when Safepay's figures agree with it.
     const { amountPaisa, currency, merchantOrderId } = extractAmountAndCurrency(data);
-    if (amountPaisa !== null && amountPaisa !== tx.amount * 100) {
+    if (amountPaisa !== null && amountPaisa !== tx.amount_pkr * 100) {
       console.error(
         "Safepay amount mismatch:",
-        { tracker, expectedPaisa: tx.amount * 100, gotPaisa: amountPaisa },
+        { tracker, expectedPaisa: tx.amount_pkr * 100, gotPaisa: amountPaisa },
       );
       return json({ error: "Payment amount mismatch. Please contact support.", status: "pending", purpose }, 409);
     }
@@ -88,21 +88,15 @@ Deno.serve(async (req) => {
       console.error("Safepay currency mismatch:", { tracker, currency });
       return json({ error: "Payment currency mismatch. Please contact support.", status: "pending", purpose }, 409);
     }
-    if (merchantOrderId !== null && merchantOrderId !== tx.order_id) {
-      console.error("Safepay order mismatch:", { tracker, expected: tx.order_id, got: merchantOrderId });
+    if (merchantOrderId !== null && merchantOrderId !== tx.merchant_order_id) {
+      console.error("Safepay order mismatch:", { tracker, expected: tx.merchant_order_id, got: merchantOrderId });
       return json({ error: "Payment reference mismatch. Please contact support.", status: "pending", purpose }, 409);
     }
 
     let result: unknown = null;
-    if (purpose === "product_order") {
-      const { data: markResult, error: markErr } = await service.rpc("mark_safepay_order_paid", {
-        p_tracker: tracker,
-        p_status: dbStatus,
-        p_raw: data,
-      });
-      if (markErr) console.error("mark_safepay_order_paid error:", markErr);
-      result = markResult;
-    } else if (REVERSAL_STATUSES.includes(dbStatus)) {
+    // Reversals first, matching the webhook: a refunded order payment must
+    // reverse benefits rather than re-mark the order paid.
+    if (REVERSAL_STATUSES.includes(dbStatus)) {
       const { data: reverseResult, error: reverseErr } = await service.rpc("reverse_safepay_payment", {
         p_tracker: tracker,
         p_status: dbStatus,
@@ -110,6 +104,14 @@ Deno.serve(async (req) => {
       });
       if (reverseErr) console.error("reverse_safepay_payment error:", reverseErr);
       result = reverseResult;
+    } else if (purpose === "product_order") {
+      const { data: markResult, error: markErr } = await service.rpc("mark_safepay_order_paid", {
+        p_tracker: tracker,
+        p_status: dbStatus,
+        p_raw: data,
+      });
+      if (markErr) console.error("mark_safepay_order_paid error:", markErr);
+      result = markResult;
     } else {
       const { data: creditResult, error: creditErr } = await service.rpc("credit_safepay_payment", {
         p_tracker: tracker,
@@ -124,7 +126,7 @@ Deno.serve(async (req) => {
       state,
       status: dbStatus,
       purpose,
-      order_id: tx.order_uuid ?? tx.order_id,
+      order_id: tx.order_id ?? tx.merchant_order_id,
       credited: result,
     });
   } catch (err) {

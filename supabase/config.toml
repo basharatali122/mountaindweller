@@ -1,4 +1,4 @@
-project_id = "xqyiqzqgshjibxdujzvv"
+project_id = "iyihvcarviflpwoqkxgq"
 
 [functions.send-deposit-notification]
 verify_jwt = false
@@ -28,3 +28,7 @@ verify_jwt = true
 # X-SFPY-SIGNATURE HMAC-SHA512 signature checked in code.
 [functions.safepay-webhook]
 verify_jwt = false
+
+# delete-user verifies the caller is an admin in code; JWT required.
+[functions.delete-user]
+verify_jwt = true

@@ -32,7 +32,7 @@ interface OrderItem {
   product_name: string;
   quantity: number;
   unit_price: number;
-  total_price: number;
+  line_total: number;
 }
 
 interface Order {
@@ -53,13 +53,16 @@ interface Order {
   safepay_tracker?: string | null;
 }
 
-const ORDER_STATUSES = [
+type OrderStatus = "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
+
+const ORDER_STATUSES: { value: OrderStatus; label: string; color: string }[] = [
   { value: "pending", label: "Pending", color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" },
+  { value: "paid", label: "Paid", color: "bg-green-500/10 text-green-500 border-green-500/20" },
   { value: "processing", label: "Processing", color: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
   { value: "shipped", label: "Shipped", color: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
   { value: "delivered", label: "Delivered", color: "bg-green-500/10 text-green-500 border-green-500/20" },
-  { value: "completed", label: "Completed", color: "bg-green-500/10 text-green-500 border-green-500/20" },
   { value: "cancelled", label: "Cancelled", color: "bg-red-500/10 text-red-500 border-red-500/20" },
+  { value: "refunded", label: "Refunded", color: "bg-red-500/10 text-red-500 border-red-500/20" },
 ];
 
 const AdminOrders = () => {
@@ -122,15 +125,42 @@ const AdminOrders = () => {
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
     setUpdatingStatus(orderId);
     try {
+      const order = orders.find((o) => o.id === orderId);
+      const status = newStatus as OrderStatus;
+
+      // Confirming payment on an unpaid bank-transfer order must go through
+      // approve_bank_order so bonuses/LC are credited exactly once. A plain
+      // status update would skip benefit crediting.
+      if (
+        order &&
+        order.payment_status !== "paid" &&
+        order.payment_method === "bank_transfer" &&
+        (status === "paid" || status === "processing")
+      ) {
+        const { data, error } = await supabase.rpc("approve_bank_order", { p_order_id: orderId });
+        if (error) throw error;
+        const result = data as { success: boolean; error?: string };
+        if (!result.success) throw new Error(result.error || "Bank approval failed");
+
+        setOrders(prev => prev.map(o =>
+          o.id === orderId ? { ...o, status: "paid", payment_status: "paid" } : o
+        ));
+        toast({
+          title: "Payment Confirmed",
+          description: "Bank payment approved; bonuses and LC have been credited.",
+        });
+        return;
+      }
+
       const { error } = await supabase
         .from("orders")
-        .update({ status: newStatus })
+        .update({ status })
         .eq("id", orderId);
 
       if (error) throw error;
 
-      setOrders(prev => prev.map(order => 
-        order.id === orderId ? { ...order, status: newStatus } : order
+      setOrders(prev => prev.map(o =>
+        o.id === orderId ? { ...o, status: newStatus } : o
       ));
 
       toast({
@@ -406,7 +436,7 @@ const AdminOrders = () => {
                                       <TableCell>{item.quantity}</TableCell>
                                       <TableCell>Rs. {item.unit_price.toLocaleString()}</TableCell>
                                       <TableCell className="font-semibold">
-                                        Rs. {item.total_price.toLocaleString()}
+                                        Rs. {item.line_total.toLocaleString()}
                                       </TableCell>
                                     </TableRow>
                                   ))}

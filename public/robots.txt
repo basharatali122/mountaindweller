@@ -3,6 +3,7 @@ Allow: /
 Disallow: /admin
 Disallow: /dashboard
 Disallow: /auth
+Disallow: /business-plan
 Disallow: /safepay/
 
 Sitemap: https://www.mountaindweller.shop/sitemap.xml

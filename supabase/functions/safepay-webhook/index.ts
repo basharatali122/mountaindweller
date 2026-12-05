@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
   try {
     const { data: tx, error: txError } = await service
       .from("safepay_transactions")
-      .select("id, user_id, tracker, order_id, order_uuid, amount, status, purpose")
+      .select("id, user_id, tracker, order_id, merchant_order_id, amount_pkr, state, purpose")
       .eq("tracker", tracker)
       .maybeSingle();
     if (txError) throw txError;
@@ -167,10 +167,10 @@ Deno.serve(async (req) => {
     const dbStatus = mapTrackerState(state);
 
     const { amountPaisa, currency, merchantOrderId } = extractAmountAndCurrency(trackerData);
-    if (amountPaisa !== null && amountPaisa !== tx.amount * 100) {
+    if (amountPaisa !== null && amountPaisa !== tx.amount_pkr * 100) {
       console.error("Safepay webhook amount mismatch:", {
         tracker,
-        expectedPaisa: tx.amount * 100,
+        expectedPaisa: tx.amount_pkr * 100,
         gotPaisa: amountPaisa,
       });
       return new Response("ok (amount mismatch, held for review)", { status: 200 });
@@ -179,26 +179,28 @@ Deno.serve(async (req) => {
       console.error("Safepay webhook currency mismatch:", { tracker, currency });
       return new Response("ok (currency mismatch, held for review)", { status: 200 });
     }
-    if (merchantOrderId !== null && merchantOrderId !== tx.order_id) {
+    if (merchantOrderId !== null && merchantOrderId !== tx.merchant_order_id) {
       console.error("Safepay webhook order mismatch:", {
         tracker,
-        expected: tx.order_id,
+        expected: tx.merchant_order_id,
         got: merchantOrderId,
       });
       return new Response("ok (order mismatch, held for review)", { status: 200 });
     }
 
-    const purpose = tx.purpose === "product_order" ? "product_order" : "wallet_topup";
+    const purpose = tx.purpose === "wallet_topup" ? "wallet_topup" : "order";
 
-    if (purpose === "product_order") {
-      const { error } = await service.rpc("mark_safepay_order_paid", {
+    // Reversals first: a refunded/disputed order payment must reverse
+    // benefits, never re-mark the order paid.
+    if (REVERSAL_STATUSES.includes(dbStatus)) {
+      const { error } = await service.rpc("reverse_safepay_payment", {
         p_tracker: tracker,
         p_status: dbStatus,
         p_raw: trackerData,
       });
       if (error) throw error;
-    } else if (REVERSAL_STATUSES.includes(dbStatus)) {
-      const { error } = await service.rpc("reverse_safepay_payment", {
+    } else if (purpose === "order") {
+      const { error } = await service.rpc("mark_safepay_order_paid", {
         p_tracker: tracker,
         p_status: dbStatus,
         p_raw: trackerData,

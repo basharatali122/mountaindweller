@@ -11,6 +11,7 @@ import { Loader2 } from "lucide-react";
 const Index = lazy(() => import("./pages/Index"));
 const About = lazy(() => import("./pages/About"));
 const BusinessPlan = lazy(() => import("./pages/BusinessPlan"));
+import { RequireAuth } from "@/components/auth/RequireAuth";
 const Packages = lazy(() => import("./pages/Packages"));
 const Products = lazy(() => import("./pages/Products"));
 const Contact = lazy(() => import("./pages/Contact"));
@@ -24,7 +25,7 @@ const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminWithdrawals = lazy(() => import("./pages/admin/AdminWithdrawals"));
 const AdminReferrals = lazy(() => import("./pages/admin/AdminReferrals"));
 const AdminDeposits = lazy(() => import("./pages/admin/AdminDeposits"));
-const AdminInvestments = lazy(() => import("./pages/admin/AdminInvestments"));
+
 const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
 const SafepayReturn = lazy(() => import("./pages/SafepayReturn"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
@@ -65,7 +66,16 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/about" element={<About />} />
-              <Route path="/business-plan" element={<BusinessPlan />} />
+              {/* Distributor plan details are members-only; public visitors
+                  see products and policies, members see the full plan. */}
+              <Route
+                path="/business-plan"
+                element={
+                  <RequireAuth message="The distributor business plan is available to registered members. Create a free account or log in to view the full plan details, ranks and bonus structure.">
+                    <BusinessPlan />
+                  </RequireAuth>
+                }
+              />
               <Route path="/packages" element={<Packages />} />
               <Route path="/products" element={<Products />} />
               <Route path="/contact" element={<Contact />} />
@@ -91,7 +101,7 @@ const App = () => (
               <Route path="/admin/withdrawals" element={<AdminWithdrawals />} />
               <Route path="/admin/referrals" element={<AdminReferrals />} />
               <Route path="/admin/deposits" element={<AdminDeposits />} />
-              <Route path="/admin/investments" element={<AdminInvestments />} />
+
               <Route path="/admin/messages" element={<AdminMessages />} />
               
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

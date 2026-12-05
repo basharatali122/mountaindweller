@@ -285,11 +285,9 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
 
     console.log("[DIRECT-UPLOAD] Upload successful:", data.path);
 
-    const { data: urlData } = supabase.storage
-      .from("payment-proofs")
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
+    // The payment-proofs bucket is private: store the storage path, never a
+    // public URL. Admins view proofs through short-lived signed URLs.
+    return data.path;
   };
 
   const handleSubmit = async () => {

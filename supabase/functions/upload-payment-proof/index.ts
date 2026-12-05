@@ -170,17 +170,13 @@ serve(async (req) => {
 
     console.log("[UPLOAD] Storage upload successful:", uploadData.path);
 
-    // Get public URL
-    const { data: urlData } = adminClient.storage
-      .from("payment-proofs")
-      .getPublicUrl(filePath);
-
-    // Create deposit request
+    // The payment-proofs bucket is private (v2): store the storage path.
+    // Admins view proofs through short-lived signed URLs.
     const { error: insertError } = await adminClient.from("deposit_requests").insert({
       user_id: user.id,
       amount: amount,
       bank_reference: bankReference,
-      payment_proof_url: urlData.publicUrl,
+      payment_proof_path: filePath,
     });
 
     if (insertError) {
@@ -199,7 +195,8 @@ serve(async (req) => {
       JSON.stringify({ 
         success: true, 
         message: "Deposit request submitted successfully",
-        url: urlData.publicUrl
+        url: filePath,
+        path: filePath
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

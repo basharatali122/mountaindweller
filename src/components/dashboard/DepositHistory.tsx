@@ -11,7 +11,7 @@ interface DepositRequest {
   bank_reference: string | null;
   admin_notes: string | null;
   created_at: string;
-  processed_at: string | null;
+  reviewed_at: string | null;
 }
 
 interface DepositHistoryProps {

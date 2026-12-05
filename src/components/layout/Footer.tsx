@@ -1,9 +1,32 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Mail, Phone, MapPin, Facebook, Instagram, Youtube, Sparkles, MessageCircle } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { SITE } from "@/lib/site";
+import { supabase } from "@/integrations/supabase/client";
 
 export function Footer() {
+  const [isMember, setIsMember] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => setIsMember(!!session?.user));
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => setIsMember(!!session?.user));
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Business Plan is members-only; logged-out visitors get the distributor
+  // entry point instead.
+  const exploreLinks = [
+    { href: "/products", label: "Products" },
+    { href: "/about", label: "About Us" },
+    { href: "/packages", label: "Packages" },
+    isMember
+      ? { href: "/business-plan", label: "Business Plan" }
+      : { href: "/auth?tab=signup&next=/business-plan", label: "Become a Distributor" },
+    { href: "/contact", label: "Contact" },
+  ];
   return (
     <footer className="relative bg-mountain text-mountain-foreground overflow-hidden">
       <div className="absolute inset-0 bg-gradient-mesh opacity-30 pointer-events-none" />
@@ -38,13 +61,7 @@ export function Footer() {
           <div>
             <h4 className="font-display text-sm uppercase tracking-wider mb-5 text-mountain-foreground/60">Explore</h4>
             <ul className="space-y-3">
-              {[
-                { href: "/products", label: "Products" },
-                { href: "/about", label: "About Us" },
-                { href: "/packages", label: "Packages" },
-                { href: "/business-plan", label: "Business Plan" },
-                { href: "/contact", label: "Contact" },
-              ].map((link) => (
+              {exploreLinks.map((link) => (
                 <li key={link.href}>
                   <Link to={link.href} className="text-mountain-foreground/70 hover:text-primary-glow transition-colors text-sm story-link">
                     {link.label}

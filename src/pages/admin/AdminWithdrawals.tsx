@@ -30,7 +30,8 @@ interface Withdrawal {
   account_number: string | null;
   account_title: string | null;
   admin_notes: string | null;
-  processed_at: string | null;
+  reviewed_at: string | null;
+  paid_at: string | null;
   created_at: string;
   profiles?: {
     full_name: string | null;
@@ -304,9 +305,12 @@ const AdminWithdrawals = () => {
               {selectedWithdrawal.status !== "pending" && (
                 <div className="text-center py-2">
                   {getStatusBadge(selectedWithdrawal.status)}
-                  {selectedWithdrawal.processed_at && (
+                  {selectedWithdrawal.reviewed_at && (
                     <p className="text-sm text-muted-foreground mt-2">
-                      Processed on {new Date(selectedWithdrawal.processed_at).toLocaleString()}
+                      Processed on {new Date(selectedWithdrawal.reviewed_at).toLocaleString()}
+                      {selectedWithdrawal.paid_at
+                        ? ` · Paid ${new Date(selectedWithdrawal.paid_at).toLocaleString()}`
+                        : ""}
                     </p>
                   )}
                 </div>

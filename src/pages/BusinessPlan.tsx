@@ -4,48 +4,72 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { EarningsDisclaimer } from "@/components/legal/EarningsDisclaimer";
-import { Mountain, ArrowRight, TrendingUp, Users, Award, ShoppingBag } from "lucide-react";
+import { Mountain, ArrowRight, TrendingUp, Users, Award, ShoppingBag, Layers, Wallet } from "lucide-react";
 import { FadeIn, Stagger, StaggerItem, AuroraBackground, Tilt3D } from "@/components/anim/Primitives";
 import { usePageMeta } from "@/hooks/usePageMeta";
 
-const ranks = [
-  { rank: "Level 1", members: 1, title: "MD Starter" },
-  { rank: "Level 2", members: 10, title: "MD Explorer" },
-  { rank: "Level 3", members: 25, title: "MD Builder" },
-  { rank: "Level 4", members: 50, title: "MD Leader" },
-  { rank: "Level 5", members: 100, title: "MD Mentor" },
-  { rank: "Level 6", members: 250, title: "MD Director" },
-  { rank: "Level 7", members: 500, title: "MD Ambassador" },
-];
-
-interface KitBonusRow {
+interface KitRow {
   id: string;
   name: string;
-  investment_amount: number;
+  price_pkr: number;
   level1_bonus: number;
   level2_bonus: number;
-  level3_bonus: number;
+  lc_value: number;
+}
+
+interface RankRow {
+  id: string;
+  name: string;
+  sort_order: number;
+  lc_required: number;
+  direct_bonus_pct: number;
+  passive_pct: number;
+  requirements: string;
 }
 
 const BusinessPlan = () => {
   usePageMeta({
     title: "Business Plan | Mountain Dweller",
     description:
-      "How the Mountain Dweller distributor plan works: ranks, fixed PKR referral bonuses on product sales, and buy-back terms. No income is guaranteed.",
+      "How the Mountain Dweller distributor plan works: joining kits, fixed PKR bonuses, LC, ranks and passive income rules. No income is guaranteed.",
     path: "/business-plan",
   });
 
-  const [kits, setKits] = useState<KitBonusRow[]>([]);
+  const [kits, setKits] = useState<KitRow[]>([]);
+  const [ranks, setRanks] = useState<RankRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
-        .from("packages")
-        .select("id, name, investment_amount, level1_bonus, level2_bonus, level3_bonus")
-        .eq("is_active", true)
-        .order("investment_amount", { ascending: true });
-      if (!cancelled && data) setKits(data as KitBonusRow[]);
+      const [kitRes, rankRes, reqRes] = await Promise.all([
+        supabase
+          .from("packages")
+          .select("id, name, price_pkr, level1_bonus, level2_bonus, lc_value")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("ranks")
+          .select("id, name, sort_order, lc_required, direct_bonus_pct, passive_pct")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("rank_requirements")
+          .select("rank_id, min_count, required_rank_id"),
+      ]);
+      if (cancelled) return;
+      if (kitRes.data) setKits(kitRes.data as KitRow[]);
+      if (rankRes.data) {
+        const nameById = new Map(rankRes.data.map((r) => [r.id, r.name]));
+        const reqByRank = new Map<string, string[]>();
+        (reqRes.data || []).forEach((req) => {
+          const label = `${req.min_count} × ${nameById.get(req.required_rank_id) || "rank"}`;
+          reqByRank.set(req.rank_id, [...(reqByRank.get(req.rank_id) || []), label]);
+        });
+        setRanks(rankRes.data.map((r) => ({
+          ...r,
+          requirements: (reqByRank.get(r.id) || []).join(", ") || "—",
+        })));
+      }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -54,6 +78,12 @@ const BusinessPlan = () => {
   const level1Range = level1Values.length
     ? `Rs. ${Math.min(...level1Values).toLocaleString()}–${Math.max(...level1Values).toLocaleString()}`
     : "Fixed PKR amounts";
+  const directRange = ranks.length
+    ? `${Math.min(...ranks.map((r) => r.direct_bonus_pct))}–${Math.max(...ranks.map((r) => r.direct_bonus_pct))}%`
+    : "Rank %";
+  const passiveRange = ranks.length
+    ? `${Math.max(...ranks.map((r) => r.passive_pct))}% max`
+    : "Rank %";
 
   return (
     <Layout>
@@ -68,9 +98,9 @@ const BusinessPlan = () => {
               How distributor <span className="text-gradient">bonuses work.</span>
             </h1>
             <p className="text-muted-foreground text-lg">
-              Mountain Dweller distributors earn fixed bonuses when customers buy our products.
-              This page explains the ranks and the exact bonus amounts — based on product sales,
-              not on recruitment alone.
+              Mountain Dweller distributors earn bonuses from real product sales: fixed joining
+              bonuses, a rank-based Direct Bonus on product orders, and Passive income on team
+              product volume. This page shows the exact current rules and amounts.
             </p>
             <EarningsDisclaimer className="mt-8 text-left" />
           </FadeIn>
@@ -80,22 +110,27 @@ const BusinessPlan = () => {
       <section className="py-32">
         <div className="container mx-auto px-4">
           <FadeIn className="max-w-3xl mx-auto text-center mb-20">
-            <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Levels & Ranks</span>
+            <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Ranks &amp; LC</span>
             <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">Distributor <span className="text-gradient">ranks.</span></h2>
-            <p className="text-muted-foreground text-lg">Ranks reflect the size of your active customer and distributor team. A higher rank does not by itself create income — bonuses come from product sales.</p>
+            <p className="text-muted-foreground text-lg">
+              Your rank is set by your LC (earned from joining kits and product orders) together
+              with your team's rank structure. A higher rank raises your Direct and Passive
+              percentages — it does not by itself create income.
+            </p>
           </FadeIn>
 
           <Stagger className="max-w-4xl mx-auto space-y-6">
             {ranks.map((item, index) => (
-              <StaggerItem key={index}>
+              <StaggerItem key={item.id}>
                 <div className={`group relative flex items-center gap-6 p-6 rounded-3xl bg-card border border-border hover-lift overflow-hidden ${index === ranks.length - 1 ? "bg-gradient-primary text-primary-foreground border-transparent shadow-glow" : ""}`}>
                   <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 font-display text-2xl font-bold ${index === ranks.length - 1 ? "bg-white/20 text-white" : "bg-gradient-primary text-white shadow-glow"}`}>
-                    {index + 1}
+                    {item.sort_order}
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-display text-xl font-bold">{item.title}</h3>
+                    <h3 className="font-display text-xl font-bold">{item.name}</h3>
                     <p className={`text-sm ${index === ranks.length - 1 ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
-                      {item.members} LC (team count)
+                      {item.lc_required.toLocaleString()} LC · Direct {item.direct_bonus_pct}% · Passive {item.passive_pct}%
+                      {item.requirements !== "—" ? ` · Team: ${item.requirements}` : ""}
                     </p>
                   </div>
                   {index === 0 ? <Users className="w-6 h-6 opacity-50" /> : index === ranks.length - 1 ? <Award className="w-6 h-6" /> : <TrendingUp className="w-6 h-6 opacity-50" />}
@@ -103,6 +138,17 @@ const BusinessPlan = () => {
               </StaggerItem>
             ))}
           </Stagger>
+
+          <FadeIn className="max-w-4xl mx-auto mt-10">
+            <div className="rounded-2xl border border-border bg-card p-6 text-sm leading-relaxed text-muted-foreground">
+              <strong className="text-foreground">How LC works:</strong> a joining kit earns LC
+              equal to its LC value for the buyer and for their sponsor (for example the 10K kit
+              earns 1 LC; the 100K kit earns 10 LC). Product orders earn LC from their order
+              value. Your dashboard always shows your LC, your current rank and what you need for
+              the next rank. Ranks are reviewed monthly — keeping your rank means maintaining
+              your LC activity and team structure.
+            </div>
+          </FadeIn>
         </div>
       </section>
 
@@ -111,28 +157,35 @@ const BusinessPlan = () => {
         <div className="container mx-auto px-4 relative">
           <FadeIn className="max-w-3xl mx-auto text-center mb-20">
             <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Bonus Structure</span>
-            <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">Fixed bonuses on <span className="text-gradient">product sales.</span></h2>
+            <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">Three ways bonuses <span className="text-gradient">are earned.</span></h2>
             <p className="text-muted-foreground text-lg">
-              Bonuses are fixed PKR amounts configured per starter kit — not percentages of an
-              investment. They are paid only when the related product sale is completed and verified.
+              Every bonus below is paid only on a completed, verified product sale. If a purchase
+              is refunded, the bonuses paid on it are reversed.
             </p>
           </FadeIn>
 
-          <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto mb-12">
+          <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto mb-12">
             {[
               {
                 icon: ShoppingBag,
-                title: "Direct referral bonus",
-                desc: "When a customer you personally referred buys a starter kit, you receive that kit's fixed Level 1 bonus. The amount depends on the kit purchased (see the table below).",
+                title: "Joining bonus (fixed)",
+                desc: "When a member you sponsored buys a joining kit, you receive that kit's fixed Level 1 bonus, and your sponsor receives the Level 2 bonus. Exact amounts are in the kit table below.",
                 value: level1Range,
                 grad: "from-primary to-primary-glow",
               },
               {
                 icon: Users,
-                title: "Product order bonus",
-                desc: "When a customer you referred places a product order, you receive a flat bonus for that order after the payment is verified.",
-                value: "Rs. 500 / order",
+                title: "Direct Bonus (rank %)",
+                desc: "When a member you directly sponsored places a product order, you receive your rank's Direct Bonus percentage of that order after payment is verified.",
+                value: directRange,
                 grad: "from-accent to-primary-glow",
+              },
+              {
+                icon: Layers,
+                title: "Passive income (rank %)",
+                desc: "Ranks from MD Explore upward earn a monthly Passive percentage on product-order volume in their downline team (Levels 2–5), credited after the period closes.",
+                value: passiveRange,
+                grad: "from-primary-glow to-accent",
               },
             ].map((c, i) => (
               <FadeIn key={c.title} delay={i * 0.15}>
@@ -158,11 +211,11 @@ const BusinessPlan = () => {
               <table className="w-full">
                 <thead className="bg-gradient-primary text-primary-foreground">
                   <tr>
-                    <th className="px-6 py-4 text-left font-display font-semibold">Starter Kit</th>
+                    <th className="px-6 py-4 text-left font-display font-semibold">Joining Kit</th>
                     <th className="px-6 py-4 text-center font-display font-semibold">Kit Price</th>
                     <th className="px-6 py-4 text-center font-display font-semibold">Level 1 Bonus</th>
                     <th className="px-6 py-4 text-center font-display font-semibold">Level 2 Bonus</th>
-                    <th className="px-6 py-4 text-center font-display font-semibold">Level 3 Bonus</th>
+                    <th className="px-6 py-4 text-center font-display font-semibold">LC Earned</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -177,10 +230,10 @@ const BusinessPlan = () => {
                     kits.map((kit) => (
                       <tr key={kit.id} className="hover:bg-secondary/50 transition-colors">
                         <td className="px-6 py-4 font-medium">{kit.name}</td>
-                        <td className="px-6 py-4 text-center">{kit.investment_amount.toLocaleString()} PKR</td>
+                        <td className="px-6 py-4 text-center">{kit.price_pkr.toLocaleString()} PKR</td>
                         <td className="px-6 py-4 text-center"><span className="inline-block bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full text-sm">{kit.level1_bonus.toLocaleString()} PKR</span></td>
                         <td className="px-6 py-4 text-center"><span className="inline-block bg-accent/10 text-accent font-semibold px-3 py-1 rounded-full text-sm">{kit.level2_bonus.toLocaleString()} PKR</span></td>
-                        <td className="px-6 py-4 text-center"><span className="inline-block bg-secondary text-foreground font-semibold px-3 py-1 rounded-full text-sm">{kit.level3_bonus > 0 ? `${kit.level3_bonus.toLocaleString()} PKR` : "—"}</span></td>
+                        <td className="px-6 py-4 text-center"><span className="inline-block bg-secondary text-foreground font-semibold px-3 py-1 rounded-full text-sm">{kit.lc_value} LC</span></td>
                       </tr>
                     ))
                   )}
@@ -191,43 +244,25 @@ const BusinessPlan = () => {
 
           <FadeIn className="max-w-4xl mx-auto mt-12">
             <div className="bg-card rounded-3xl border border-border p-8 md:p-10 shadow-elegant">
-              <h3 className="font-display text-2xl md:text-3xl font-bold mb-2">How bonuses are distributed</h3>
+              <h3 className="font-display text-2xl md:text-3xl font-bold mb-2">Joining, refunds and withdrawals</h3>
               <p className="text-muted-foreground mb-6">
-                When a verified product sale happens in your team, the fixed bonus configured for
-                that kit or order is credited to the relevant distributor wallet. Bonuses are
-                reversed if the underlying purchase is later refunded.
+                Creating an account is free. You pay only when you choose a kit, and the full kit
+                contents, bonuses and terms are shown before payment. You must be 18 or older,
+                and a CNIC is required before your first withdrawal.
               </p>
-
-              <div className="grid md:grid-cols-3 gap-4 mb-8">
-                <div className="rounded-2xl border border-border p-5 bg-secondary/30">
-                  <div className="text-xs font-semibold text-primary uppercase tracking-wider mb-2">Level 1 — Direct</div>
-                  <p className="font-display text-3xl font-bold mb-1">Fixed PKR</p>
-                  <p className="text-sm text-muted-foreground">Paid to the distributor who personally referred the customer, at the kit's Level 1 amount in the table above.</p>
-                </div>
-                <div className="rounded-2xl border border-border p-5 bg-secondary/30">
-                  <div className="text-xs font-semibold text-accent uppercase tracking-wider mb-2">Level 2 — Indirect</div>
-                  <p className="font-display text-3xl font-bold mb-1">Fixed PKR</p>
-                  <p className="text-sm text-muted-foreground">Paid to the Level 1 distributor's referrer at the kit's Level 2 amount, where configured.</p>
-                </div>
-                <div className="rounded-2xl border border-border p-5 bg-secondary/30">
-                  <div className="text-xs font-semibold text-gold uppercase tracking-wider mb-2">Level 3 — Network</div>
-                  <p className="font-display text-3xl font-bold mb-1">Fixed PKR</p>
-                  <p className="text-sm text-muted-foreground">Paid one level further up at the kit's Level 3 amount, where configured.</p>
-                </div>
-              </div>
 
               <div className="space-y-4">
                 <div>
-                  <h4 className="font-display text-lg font-bold mb-2">1. Starter kit purchases</h4>
-                  <p className="text-sm text-muted-foreground">When a referred customer buys a starter kit (a bundle of products), the kit's configured Level 1, Level 2 and Level 3 fixed bonuses are credited to the upline distributors after the payment is verified.</p>
+                  <h4 className="font-display text-lg font-bold mb-2">Cooling-off and buy-back</h4>
+                  <p className="text-sm text-muted-foreground">Within 7 days of joining you may cancel for a full refund of the kit price. Within 30 days, resalable unopened kit products are bought back at the price paid, less any bonuses already paid on that purchase. See the <Link to="/refund-policy" className="text-primary underline underline-offset-2">refund policy</Link>.</p>
                 </div>
                 <div>
-                  <h4 className="font-display text-lg font-bold mb-2">2. Product orders</h4>
-                  <p className="text-sm text-muted-foreground">Every completed product order placed by a referred customer generates a flat <span className="font-semibold text-primary">500 PKR</span> bonus for the direct referrer, credited after the order payment is verified.</p>
+                  <h4 className="font-display text-lg font-bold mb-2">Wallet and withdrawals</h4>
+                  <p className="text-sm text-muted-foreground">Bonuses are credited to your MountainDweller wallet after the related payment is verified. The minimum withdrawal is Rs. 1,000, bonuses become withdrawable 7 days after credit, and withdrawals are paid to a bank account in your own name.</p>
                 </div>
                 <div>
-                  <h4 className="font-display text-lg font-bold mb-2">3. Refunds reverse bonuses</h4>
-                  <p className="text-sm text-muted-foreground">If a purchase is refunded or charged back, the bonuses paid on that purchase are reversed. Distributors may return unsold, unopened products under our buy-back terms — see the <Link to="/refund-policy" className="text-primary underline underline-offset-2">refund policy</Link>.</p>
+                  <h4 className="font-display text-lg font-bold mb-2">Rank maintenance</h4>
+                  <p className="text-sm text-muted-foreground">Ranks are reviewed monthly. If your LC activity and team structure are not maintained, your rank can move down by one step per review. Your dashboard shows your progress at all times.</p>
                 </div>
               </div>
 
@@ -246,7 +281,7 @@ const BusinessPlan = () => {
               <div className="relative">
                 <Mountain className="w-12 h-12 text-primary-glow mx-auto mb-6 animate-float" />
                 <h2 className="font-display text-4xl md:text-6xl font-bold mb-6 tracking-tight">
-                  Interested in becoming a <span className="text-gradient">distributor?</span>
+                  Ready to choose your <span className="text-gradient">starter kit?</span>
                 </h2>
                 <p className="text-mountain-foreground/70 text-lg mb-6 max-w-xl mx-auto">
                   Compare the starter kits, see exactly which products each kit includes, and talk

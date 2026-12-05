@@ -37,11 +37,11 @@ interface DepositRequest {
   user_id: string;
   amount: number;
   bank_reference: string | null;
-  payment_proof_url: string | null;
+  payment_proof_path: string | null;
   status: string;
   admin_notes: string | null;
   created_at: string;
-  processed_at: string | null;
+  reviewed_at: string | null;
   user_email?: string;
   user_name?: string;
   signed_proof_url?: string;
@@ -79,10 +79,10 @@ const AdminDeposits = () => {
 
           // Generate signed URL for payment proof (1 hour expiry)
           let signedProofUrl: string | undefined;
-          if (deposit.payment_proof_url) {
+          if (deposit.payment_proof_path) {
             const { data: signedData } = await supabase.storage
               .from("payment-proofs")
-              .createSignedUrl(deposit.payment_proof_url, 3600);
+              .createSignedUrl(deposit.payment_proof_path, 3600);
             signedProofUrl = signedData?.signedUrl;
           }
 
@@ -401,11 +401,11 @@ const AdminDeposits = () => {
                     {format(new Date(selectedDeposit.created_at), "MMM d, yyyy h:mm a")}
                   </p>
                 </div>
-                {selectedDeposit.processed_at && (
+                {selectedDeposit.reviewed_at && (
                   <div className="bg-muted/50 p-3 rounded-lg">
                     <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Processed</p>
                     <p className="font-medium">
-                      {format(new Date(selectedDeposit.processed_at), "MMM d, yyyy h:mm a")}
+                      {format(new Date(selectedDeposit.reviewed_at), "MMM d, yyyy h:mm a")}
                     </p>
                   </div>
                 )}

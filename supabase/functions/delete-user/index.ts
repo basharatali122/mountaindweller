@@ -100,8 +100,15 @@ Deno.serve(async (req) => {
     // 8. Delete wallet
     await supabaseAdmin.from("wallets").delete().eq("user_id", user_id);
     
-    // 9. Update profiles that were referred by this user (set referred_by to null)
-    await supabaseAdmin.from("profiles").update({ referred_by: null }).eq("referred_by", user_id);
+    // 9. Clear v2 financial-history rows that reference this user with
+    // RESTRICT foreign keys, then detach downline members (sponsor_id).
+    await supabaseAdmin.from("referral_bonuses").delete().eq("beneficiary_id", user_id);
+    await supabaseAdmin.from("referral_bonuses").delete().eq("source_user_id", user_id);
+    await supabaseAdmin.from("lc_transactions").delete().eq("member_id", user_id);
+    await supabaseAdmin.from("lc_transactions").update({ source_user_id: null }).eq("source_user_id", user_id);
+    await supabaseAdmin.from("passive_accruals").delete().eq("member_id", user_id);
+    await supabaseAdmin.from("safepay_transactions").delete().eq("user_id", user_id);
+    await supabaseAdmin.from("profiles").update({ sponsor_id: null }).eq("sponsor_id", user_id);
     
     // 10. Delete profile
     await supabaseAdmin.from("profiles").delete().eq("id", user_id);

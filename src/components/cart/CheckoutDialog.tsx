@@ -134,8 +134,9 @@ export const CheckoutDialog = ({ open, onOpenChange, onClose }: CheckoutDialogPr
         return;
       }
 
+      // v2: the RPC derives the buyer from auth.uid() and prices the order
+      // from the database; no client-supplied user id is sent or trusted.
       const { data, error } = await supabase.rpc("purchase_products", {
-        p_user_id: session.user.id,
         p_items: cartItems,
         p_delivery_address: formData.address.trim(),
         p_delivery_phone: formData.phone.trim(),

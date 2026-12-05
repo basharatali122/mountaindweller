@@ -48,9 +48,9 @@ Deno.serve(async (req) => {
     const { error: insertError } = await service.from("safepay_transactions").insert({
       user_id: user.id,
       tracker,
-      order_id: orderId,
-      amount: amt,
-      status: "pending",
+      merchant_order_id: orderId,
+      amount_pkr: amt,
+      state: "pending",
       purpose: "wallet_topup",
       raw,
     });

@@ -12,59 +12,66 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CheckCircle, Clock, Users, Gift, Package, Banknote, TrendingUp } from "lucide-react";
+import { CheckCircle, Clock, Users, Gift, Package, TrendingUp, Layers } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface ReferralBonus {
   id: string;
-  user_id: string;
-  referrer_id: string;
+  beneficiary_id: string;
+  source_user_id: string;
   level: number;
   bonus_amount: number;
-  source_type: string;
-  source_amount: number;
+  source_type: "joining" | "product" | "passive";
+  status: string;
   created_at: string;
-  referrer_email?: string;
-  user_email?: string;
+  beneficiary_email?: string;
+  source_email?: string;
 }
 
 interface Referral {
   id: string;
   referrer_id: string;
   referred_id: string;
-  bonus_amount: number;
-  is_paid: boolean;
   created_at: string;
   referrer_email?: string;
   referred_email?: string;
+  activated: boolean;
+  joining_bonus: number;
 }
 
 interface Stats {
   totalReferrals: number;
-  paidReferrals: number;
+  activatedReferrals: number;
   pendingReferrals: number;
   totalBonusPaid: number;
-  packageBonuses: number;
-  investmentBonuses: number;
+  joiningBonuses: number;
+  productBonuses: number;
+  passiveBonuses: number;
   level1Bonuses: number;
   level2Bonuses: number;
 }
+
+const SOURCE_LABELS: Record<string, string> = {
+  joining: "Joining",
+  product: "Product",
+  passive: "Passive",
+};
 
 const AdminReferrals = () => {
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [bonuses, setBonuses] = useState<ReferralBonus[]>([]);
   const [stats, setStats] = useState<Stats>({
     totalReferrals: 0,
-    paidReferrals: 0,
+    activatedReferrals: 0,
     pendingReferrals: 0,
     totalBonusPaid: 0,
-    packageBonuses: 0,
-    investmentBonuses: 0,
+    joiningBonuses: 0,
+    productBonuses: 0,
+    passiveBonuses: 0,
     level1Bonuses: 0,
-    level2Bonuses: 0
+    level2Bonuses: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
-  const [profiles, setProfiles] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     fetchData();
@@ -72,16 +79,17 @@ const AdminReferrals = () => {
 
   const fetchData = async () => {
     try {
-      // Fetch all profiles for email lookup
       const { data: profilesData } = await supabase
         .from("profiles")
-        .select("id, email");
-      
-      const profileMap = new Map<string, string>();
-      profilesData?.forEach(p => profileMap.set(p.id, p.email));
-      setProfiles(profileMap);
+        .select("id, email, current_package_id");
 
-      // Fetch referrals
+      const emailMap = new Map<string, string>();
+      const packageMap = new Map<string, string | null>();
+      profilesData?.forEach((p) => {
+        emailMap.set(p.id, p.email);
+        packageMap.set(p.id, p.current_package_id);
+      });
+
       const { data: referralsData, error: refError } = await supabase
         .from("referrals")
         .select("*")
@@ -89,56 +97,58 @@ const AdminReferrals = () => {
 
       if (refError) throw refError;
 
-      const enrichedReferrals = (referralsData || []).map(r => ({
-        ...r,
-        referrer_email: profileMap.get(r.referrer_id) || 'Unknown',
-        referred_email: profileMap.get(r.referred_id) || 'Unknown'
-      }));
-      setReferrals(enrichedReferrals);
-
-      // Fetch referral bonuses
       const { data: bonusesData, error: bonusError } = await supabase
         .from("referral_bonuses")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (!bonusError && bonusesData) {
-        const enrichedBonuses = bonusesData.map(b => ({
-          ...b,
-          referrer_email: profileMap.get(b.referrer_id) || 'Unknown',
-          user_email: profileMap.get(b.user_id) || 'Unknown'
-        }));
-        setBonuses(enrichedBonuses);
+      if (bonusError) throw bonusError;
 
-        // Calculate stats from bonuses
-        const packageBonuses = bonusesData.filter(b => b.source_type === 'package').reduce((sum, b) => sum + b.bonus_amount, 0);
-        const investmentBonuses = bonusesData.filter(b => b.source_type === 'investment').reduce((sum, b) => sum + b.bonus_amount, 0);
-        const level1Bonuses = bonusesData.filter(b => b.level === 1).reduce((sum, b) => sum + b.bonus_amount, 0);
-        const level2Bonuses = bonusesData.filter(b => b.level === 2).reduce((sum, b) => sum + b.bonus_amount, 0);
+      const credited = (bonusesData || []).filter((b) => b.status === "credited");
 
-        setStats({
-          totalReferrals: referralsData?.length || 0,
-          paidReferrals: referralsData?.filter(r => r.is_paid).length || 0,
-          pendingReferrals: referralsData?.filter(r => !r.is_paid).length || 0,
-          totalBonusPaid: packageBonuses + investmentBonuses,
-          packageBonuses,
-          investmentBonuses,
-          level1Bonuses,
-          level2Bonuses
+      // Joining bonus paid to the referrer when this referred member joined.
+      const joiningBonusBySource = new Map<string, number>();
+      credited
+        .filter((b) => b.source_type === "joining" && b.level === 1)
+        .forEach((b) => {
+          joiningBonusBySource.set(
+            b.source_user_id,
+            (joiningBonusBySource.get(b.source_user_id) || 0) + b.bonus_amount,
+          );
         });
-      } else {
-        // Fallback stats from referrals table
-        setStats({
-          totalReferrals: referralsData?.length || 0,
-          paidReferrals: referralsData?.filter(r => r.is_paid).length || 0,
-          pendingReferrals: referralsData?.filter(r => !r.is_paid).length || 0,
-          totalBonusPaid: referralsData?.reduce((sum, r) => sum + (r.bonus_amount || 0), 0) || 0,
-          packageBonuses: 0,
-          investmentBonuses: 0,
-          level1Bonuses: 0,
-          level2Bonuses: 0
-        });
-      }
+
+      const enrichedReferrals: Referral[] = (referralsData || []).map((r) => ({
+        ...r,
+        referrer_email: emailMap.get(r.referrer_id) || "Unknown",
+        referred_email: emailMap.get(r.referred_id) || "Unknown",
+        activated: !!packageMap.get(r.referred_id),
+        joining_bonus: joiningBonusBySource.get(r.referred_id) || 0,
+      }));
+      setReferrals(enrichedReferrals);
+
+      const enrichedBonuses: ReferralBonus[] = (bonusesData || []).map((b) => ({
+        ...b,
+        beneficiary_email: emailMap.get(b.beneficiary_id) || "Unknown",
+        source_email: emailMap.get(b.source_user_id) || "Unknown",
+      }));
+      setBonuses(enrichedBonuses);
+
+      const sum = (rows: typeof credited) => rows.reduce((s, b) => s + b.bonus_amount, 0);
+      const joiningBonuses = sum(credited.filter((b) => b.source_type === "joining"));
+      const productBonuses = sum(credited.filter((b) => b.source_type === "product"));
+      const passiveBonuses = sum(credited.filter((b) => b.source_type === "passive"));
+
+      setStats({
+        totalReferrals: enrichedReferrals.length,
+        activatedReferrals: enrichedReferrals.filter((r) => r.activated).length,
+        pendingReferrals: enrichedReferrals.filter((r) => !r.activated).length,
+        totalBonusPaid: joiningBonuses + productBonuses + passiveBonuses,
+        joiningBonuses,
+        productBonuses,
+        passiveBonuses,
+        level1Bonuses: sum(credited.filter((b) => b.source_type === "joining" && b.level === 1)),
+        level2Bonuses: sum(credited.filter((b) => b.source_type === "joining" && b.level === 2)),
+      });
     } catch (error) {
       console.error("Error fetching referral data:", error);
     } finally {
@@ -151,7 +161,7 @@ const AdminReferrals = () => {
       <AdminLayout title="Referrals" description="View referral network and bonuses">
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {[1,2,3,4].map(i => <Skeleton key={i} className="h-24" />)}
+            {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24" />)}
           </div>
           <Skeleton className="h-96" />
         </div>
@@ -161,7 +171,6 @@ const AdminReferrals = () => {
 
   return (
     <AdminLayout title="Referrals" description="View referral network and bonuses">
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -171,7 +180,7 @@ const AdminReferrals = () => {
           <CardContent>
             <div className="text-2xl font-bold">{stats.totalReferrals}</div>
             <p className="text-xs text-muted-foreground">
-              {stats.paidReferrals} activated, {stats.pendingReferrals} pending
+              {stats.activatedReferrals} activated, {stats.pendingReferrals} pending
             </p>
           </CardContent>
         </Card>
@@ -183,65 +192,39 @@ const AdminReferrals = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-accent">{stats.totalBonusPaid.toLocaleString()} PKR</div>
-            <p className="text-xs text-muted-foreground">
-              All referral bonuses
-            </p>
+            <p className="text-xs text-muted-foreground">Credited bonuses (reversals excluded)</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Package Bonuses</CardTitle>
+            <CardTitle className="text-sm font-medium">Joining Bonuses</CardTitle>
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gold">{stats.packageBonuses.toLocaleString()} PKR</div>
+            <div className="text-2xl font-bold text-gold">{stats.joiningBonuses.toLocaleString()} PKR</div>
             <p className="text-xs text-muted-foreground">
-              From package purchases
+              L1 {stats.level1Bonuses.toLocaleString()} · L2 {stats.level2Bonuses.toLocaleString()}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Investment Bonuses</CardTitle>
-            <Banknote className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Product + Passive</CardTitle>
+            <Layers className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-500">{stats.investmentBonuses.toLocaleString()} PKR</div>
+            <div className="text-2xl font-bold text-emerald-500">
+              {(stats.productBonuses + stats.passiveBonuses).toLocaleString()} PKR
+            </div>
             <p className="text-xs text-muted-foreground">
-              From direct investments
+              Product {stats.productBonuses.toLocaleString()} · Passive {stats.passiveBonuses.toLocaleString()}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Level Breakdown */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Level 1 Bonuses</CardTitle>
-            <TrendingUp className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-primary">{stats.level1Bonuses.toLocaleString()} PKR</div>
-            <p className="text-xs text-muted-foreground">Direct referral bonuses</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Level 2 Bonuses</CardTitle>
-            <TrendingUp className="h-4 w-4 text-sky" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-sky">{stats.level2Bonuses.toLocaleString()} PKR</div>
-            <p className="text-xs text-muted-foreground">Indirect referral bonuses</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tabs for different views */}
       <Tabs defaultValue="bonuses" className="space-y-4">
         <TabsList>
           <TabsTrigger value="bonuses">Bonus History</TabsTrigger>
@@ -253,11 +236,11 @@ const AdminReferrals = () => {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Referrer</TableHead>
-                  <TableHead>From User</TableHead>
+                  <TableHead>Beneficiary</TableHead>
+                  <TableHead>From Member</TableHead>
                   <TableHead>Level</TableHead>
                   <TableHead>Type</TableHead>
-                  <TableHead>Source Amount</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Bonus</TableHead>
                   <TableHead>Date</TableHead>
                 </TableRow>
@@ -266,10 +249,10 @@ const AdminReferrals = () => {
                 {bonuses.map((bonus) => (
                   <TableRow key={bonus.id}>
                     <TableCell>
-                      <span className="text-sm font-medium">{bonus.referrer_email}</span>
+                      <span className="text-sm font-medium">{bonus.beneficiary_email}</span>
                     </TableCell>
                     <TableCell>
-                      <span className="text-sm text-muted-foreground">{bonus.user_email}</span>
+                      <span className="text-sm text-muted-foreground">{bonus.source_email}</span>
                     </TableCell>
                     <TableCell>
                       <Badge variant={bonus.level === 1 ? "default" : "secondary"}>
@@ -277,16 +260,18 @@ const AdminReferrals = () => {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={bonus.source_type === 'package' ? 'border-gold text-gold' : 'border-emerald-500 text-emerald-500'}>
-                        {bonus.source_type === 'package' ? (
-                          <><Package className="w-3 h-3 mr-1" /> Package</>
-                        ) : (
-                          <><Banknote className="w-3 h-3 mr-1" /> Investment</>
-                        )}
+                      <Badge variant="outline">
+                        {SOURCE_LABELS[bonus.source_type] || bonus.source_type}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {bonus.source_amount.toLocaleString()} PKR
+                      {bonus.status === "credited" ? (
+                        <Badge className="bg-primary/10 text-primary">
+                          <CheckCircle className="w-3 h-3 mr-1" /> Credited
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">Reversed</Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <span className="font-medium text-accent">{bonus.bonus_amount.toLocaleString()} PKR</span>
@@ -312,8 +297,8 @@ const AdminReferrals = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Referrer</TableHead>
-                  <TableHead>Referred User</TableHead>
-                  <TableHead>Initial Bonus</TableHead>
+                  <TableHead>Referred Member</TableHead>
+                  <TableHead>Joining Bonus</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Date</TableHead>
                 </TableRow>
@@ -328,14 +313,14 @@ const AdminReferrals = () => {
                       <span className="text-sm text-muted-foreground">{referral.referred_email}</span>
                     </TableCell>
                     <TableCell>
-                      {referral.bonus_amount > 0 ? (
-                        <span className="font-medium text-accent">{referral.bonus_amount.toLocaleString()} PKR</span>
+                      {referral.joining_bonus > 0 ? (
+                        <span className="font-medium text-accent">{referral.joining_bonus.toLocaleString()} PKR</span>
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
                     <TableCell>
-                      {referral.is_paid ? (
+                      {referral.activated ? (
                         <Badge className="bg-primary/10 text-primary">
                           <CheckCircle className="w-3 h-3 mr-1" />
                           Activated
@@ -362,6 +347,12 @@ const AdminReferrals = () => {
           </div>
         </TabsContent>
       </Tabs>
+
+      <div className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
+        <TrendingUp className="w-4 h-4" />
+        Activated means the referred member has purchased a joining kit. Reversed bonuses are
+        shown for audit but excluded from totals.
+      </div>
     </AdminLayout>
   );
 };

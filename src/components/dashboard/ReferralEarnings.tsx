@@ -1,224 +1,153 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Gift, Users, TrendingUp, Package, Banknote } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Gift, Users, TrendingUp, Package, Layers } from "lucide-react";
 
 interface ReferralEarningsProps {
   userId: string;
 }
 
-interface LevelEarnings {
-  level1: number;
-  level2: number;
+interface EarningsByStream {
+  joiningLevel1: number;
+  joiningLevel2: number;
+  product: number;
+  passive: number;
   total: number;
 }
 
-interface BonusBySource {
-  package: number;
-  investment: number;
-}
-
 export const ReferralEarnings = ({ userId }: ReferralEarningsProps) => {
-  const [earnings, setEarnings] = useState<LevelEarnings>({ level1: 0, level2: 0, total: 0 });
-  const [bonusBySource, setBonusBySource] = useState<BonusBySource>({ package: 0, investment: 0 });
-  const [referralCounts, setReferralCounts] = useState({ paid: 0, pending: 0 });
+  const [earnings, setEarnings] = useState<EarningsByStream>({
+    joiningLevel1: 0,
+    joiningLevel2: 0,
+    product: 0,
+    passive: 0,
+    total: 0,
+  });
+  const [directCount, setDirectCount] = useState(0);
+  const [activeCount, setActiveCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    if (userId) {
-      fetchReferralStats();
-
-      const channel = supabase
-        .channel('referral-earnings')
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'referral_bonuses',
-            filter: `referrer_id=eq.${userId}`
-          },
-          () => {
-            fetchReferralStats();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    }
-  }, [userId]);
-
-  const fetchReferralStats = async () => {
+  const fetchReferralStats = useCallback(async () => {
+    if (!userId) return;
     try {
-      // Fetch from referral_bonuses table for detailed breakdown
-      const { data: bonuses, error: bonusError } = await supabase
-        .from("referral_bonuses")
-        .select("level, bonus_amount, source_type")
-        .eq("referrer_id", userId);
+      const [bonusRes, referralRes] = await Promise.all([
+        supabase
+          .from("referral_bonuses")
+          .select("level, bonus_amount, source_type, status")
+          .eq("beneficiary_id", userId),
+        supabase
+          .from("referrals")
+          .select("referred_id")
+          .eq("referrer_id", userId),
+      ]);
 
-      if (bonusError) {
-        // Fallback to transactions if referral_bonuses table doesn't exist yet
-        const { data: transactions, error: txError } = await supabase
-          .from("transactions")
-          .select("amount, description")
-          .eq("user_id", userId)
-          .eq("type", "referral_bonus");
+      if (bonusRes.error) throw bonusRes.error;
 
-        if (txError) throw txError;
-
-        let level1 = 0, level2 = 0;
-        
-        transactions?.forEach(tx => {
-          const desc = tx.description || "";
-          if (desc.includes("Level 1")) {
-            level1 += tx.amount;
-          } else if (desc.includes("Level 2")) {
-            level2 += tx.amount;
-          } else {
-            level1 += tx.amount;
-          }
-        });
-
-        setEarnings({
-          level1,
-          level2,
-          total: level1 + level2
-        });
-      } else {
-        // Use referral_bonuses table for accurate data
-        let level1 = 0, level2 = 0;
-        let packageBonus = 0, investmentBonus = 0;
-        
-        bonuses?.forEach(b => {
-          if (b.level === 1) {
-            level1 += b.bonus_amount;
-          } else if (b.level === 2) {
-            level2 += b.bonus_amount;
-          }
-          
-          if (b.source_type === 'package') {
-            packageBonus += b.bonus_amount;
-          } else {
-            investmentBonus += b.bonus_amount;
-          }
-        });
-
-        setEarnings({
-          level1,
-          level2,
-          total: level1 + level2
-        });
-
-        setBonusBySource({
-          package: packageBonus,
-          investment: investmentBonus
-        });
-      }
-
-      // Fetch referral counts
-      const { data: referrals, error: refError } = await supabase
-        .from("referrals")
-        .select("is_paid")
-        .eq("referrer_id", userId);
-
-      if (refError) throw refError;
-
-      setReferralCounts({
-        paid: referrals?.filter(r => r.is_paid).length || 0,
-        pending: referrals?.filter(r => !r.is_paid).length || 0
+      const totals: EarningsByStream = {
+        joiningLevel1: 0,
+        joiningLevel2: 0,
+        product: 0,
+        passive: 0,
+        total: 0,
+      };
+      (bonusRes.data || []).forEach((b) => {
+        if (b.status !== "credited") return; // reversed bonuses do not count
+        if (b.source_type === "joining" && b.level === 1) totals.joiningLevel1 += b.bonus_amount;
+        else if (b.source_type === "joining" && b.level === 2) totals.joiningLevel2 += b.bonus_amount;
+        else if (b.source_type === "product") totals.product += b.bonus_amount;
+        else if (b.source_type === "passive") totals.passive += b.bonus_amount;
+        totals.total += b.bonus_amount;
       });
+      setEarnings(totals);
+
+      const referredIds = (referralRes.data || []).map((r) => r.referred_id);
+      setDirectCount(referredIds.length);
+      if (referredIds.length > 0) {
+        // Downline profiles are not directly readable (RLS); the team RPC
+        // reports each direct member's kit, which marks them active.
+        const { data: team } = await supabase.rpc("get_my_team", { p_max_depth: 1 });
+        setActiveCount((team || []).filter((m) => m.package_name !== "No kit yet").length);
+      } else {
+        setActiveCount(0);
+      }
     } catch (error) {
       console.error("Error fetching referral stats:", error);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [userId]);
+
+  useEffect(() => {
+    fetchReferralStats();
+    if (!userId) return;
+    const channel = supabase
+      .channel("referral-earnings")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "referral_bonuses", filter: `beneficiary_id=eq.${userId}` },
+        () => fetchReferralStats(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, fetchReferralStats]);
 
   if (isLoading) {
     return (
       <div className="bg-card rounded-2xl border border-border p-6">
-        <Skeleton className="h-6 w-40 mb-4" />
-        <div className="space-y-4">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
+        <div className="flex items-center gap-3 mb-4">
+          <Gift className="w-5 h-5 text-primary" />
+          <h2 className="font-display text-xl font-bold text-foreground">Referral Earnings</h2>
+        </div>
+        <div className="flex justify-center py-8">
+          <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
         </div>
       </div>
     );
   }
 
+  const streams = [
+    { icon: Package, label: "Joining bonuses — Level 1", value: earnings.joiningLevel1 },
+    { icon: Users, label: "Joining bonuses — Level 2", value: earnings.joiningLevel2 },
+    { icon: TrendingUp, label: "Direct product bonuses", value: earnings.product },
+    { icon: Layers, label: "Passive income", value: earnings.passive },
+  ];
+
   return (
     <div className="bg-card rounded-2xl border border-border p-6">
-      <h2 className="font-display text-xl font-bold text-foreground mb-4 flex items-center gap-2">
-        <Gift className="w-5 h-5 text-accent" />
-        Referral Earnings
-      </h2>
-      
-      <div className="space-y-4">
-        <div className="bg-accent/10 rounded-xl p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Total Earned</p>
-              <p className="font-display text-2xl font-bold text-accent">
-                {earnings.total.toLocaleString()} <span className="text-sm">PKR</span>
-              </p>
-            </div>
-            <TrendingUp className="w-8 h-8 text-accent/50" />
-          </div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <Gift className="w-5 h-5 text-primary" />
+          <h2 className="font-display text-xl font-bold text-foreground">Referral Earnings</h2>
         </div>
-
-        {/* Earnings by Level */}
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground uppercase tracking-wider">By Level</p>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between bg-primary/10 rounded-lg px-3 py-2">
-              <span className="text-sm text-foreground">Level 1 <span className="text-muted-foreground">(Direct)</span></span>
-              <span className="font-medium text-primary">{earnings.level1.toLocaleString()} PKR</span>
-            </div>
-            <div className="flex items-center justify-between bg-sky/10 rounded-lg px-3 py-2">
-              <span className="text-sm text-foreground">Level 2 <span className="text-muted-foreground">(Indirect)</span></span>
-              <span className="font-medium text-sky">{earnings.level2.toLocaleString()} PKR</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Earnings by Source */}
-        {(bonusBySource.package > 0 || bonusBySource.investment > 0) && (
-          <div className="space-y-2">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">By Source</p>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex items-center gap-2 bg-gold/10 rounded-lg px-3 py-2">
-                <Package className="w-4 h-4 text-gold" />
-                <div>
-                  <p className="text-xs text-muted-foreground">Packages</p>
-                  <p className="font-medium text-gold text-sm">{bonusBySource.package.toLocaleString()} PKR</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 bg-emerald-500/10 rounded-lg px-3 py-2">
-                <Banknote className="w-4 h-4 text-emerald-500" />
-                <div>
-                  <p className="text-xs text-muted-foreground">Investments</p>
-                  <p className="font-medium text-emerald-500 text-sm">{bonusBySource.investment.toLocaleString()} PKR</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-primary/5 rounded-xl p-3 text-center">
-            <Users className="w-4 h-4 text-primary mx-auto mb-1" />
-            <p className="font-display text-lg font-bold text-foreground">{referralCounts.paid}</p>
-            <p className="text-xs text-muted-foreground">Activated</p>
-          </div>
-          <div className="bg-muted rounded-xl p-3 text-center">
-            <Users className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
-            <p className="font-display text-lg font-bold text-foreground">{referralCounts.pending}</p>
-            <p className="text-xs text-muted-foreground">Pending</p>
-          </div>
-        </div>
+        <span className="text-sm text-muted-foreground">
+          {activeCount}/{directCount} direct members active
+        </span>
       </div>
+
+      <div className="rounded-xl bg-gradient-hero p-4 mb-4 text-primary-foreground">
+        <p className="text-sm opacity-80">Total bonus earnings</p>
+        <p className="font-display text-3xl font-bold">{earnings.total.toLocaleString()} PKR</p>
+      </div>
+
+      <ul className="space-y-2">
+        {streams.map((s) => (
+          <li
+            key={s.label}
+            className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3"
+          >
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <s.icon className="w-4 h-4 text-primary" /> {s.label}
+            </span>
+            <span className="font-semibold text-foreground">{s.value.toLocaleString()} PKR</span>
+          </li>
+        ))}
+      </ul>
+
+      <p className="text-xs text-muted-foreground mt-4">
+        Bonuses are credited after the related payment is verified and are reversed if that
+        purchase is refunded. Earnings depend on genuine product sales — no income is guaranteed.
+      </p>
     </div>
   );
 };
