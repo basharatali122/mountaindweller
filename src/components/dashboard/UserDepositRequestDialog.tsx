@@ -358,15 +358,15 @@ export function UserDepositRequestDialog({ userId, onSuccess }: UserDepositReque
         </DialogHeader>
 
         <div className="space-y-6 py-4">
-          {/* Payment QR. The owner must drop the real UBL QR image at
-              public/payment-qr.png; until that file exists the img errors
-              and the bank-transfer fallback below is shown instead. */}
+          {/* Payment QR: real UBL QR (verified IBAN PK29UNIL0109000395039072)
+              served from Supabase Storage product-images bucket. If it fails
+              to load, the bank-transfer fallback below is shown instead. */}
           {!qrError ? (
             <div className="bg-amber-50 dark:bg-amber-950/30 rounded-xl p-4 space-y-3">
               <h3 className="font-semibold text-foreground text-center">Scan QR to Pay</h3>
               <div className="flex justify-center">
                 <img
-                  src="/payment-qr.png"
+                  src="https://iyihvcarviflpwoqkxgq.supabase.co/storage/v1/object/public/product-images/payment-qr.png"
                   alt="UBL QR Code"
                   className="w-48 h-auto rounded-lg border-2 border-amber-200 bg-white"
                   onError={() => setQrError(true)}
