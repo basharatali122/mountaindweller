@@ -113,9 +113,9 @@ const BusinessPlan = () => {
             <span className="text-primary font-semibold uppercase tracking-wider text-xs mb-4 block">— Ranks &amp; LC</span>
             <h2 className="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6">Distributor <span className="text-gradient">ranks.</span></h2>
             <p className="text-muted-foreground text-lg">
-              Your rank is set by your LC (earned from joining kits and product orders) together
-              with your team's rank structure. A higher rank raises your Direct and Passive
-              percentages — it does not by itself create income.
+              Your rank is set by your LC (earned from new members, joining kits and product
+              orders) together with your team's rank structure. A higher rank raises your
+              Direct and Passive percentages — it does not by itself create income.
             </p>
           </FadeIn>
 
@@ -141,12 +141,15 @@ const BusinessPlan = () => {
 
           <FadeIn className="max-w-4xl mx-auto mt-10">
             <div className="rounded-2xl border border-border bg-card p-6 text-sm leading-relaxed text-muted-foreground">
-              <strong className="text-foreground">How LC works:</strong> a joining kit earns LC
-              equal to its LC value for the buyer and for their sponsor (for example the 10K kit
-              earns 1 LC; the 100K kit earns 10 LC). Product orders earn LC from their order
-              value. Your dashboard always shows your LC, your current rank and what you need for
-              the next rank. Ranks are reviewed monthly — keeping your rank means maintaining
-              your LC activity and team structure.
+              <strong className="text-foreground">How LC works:</strong> LC is earned two
+              ways. First, every new member who joins through your referral earns you 1 LC.
+              Second, a joining kit earns LC equal to its LC value for the buyer and for
+              their sponsor (for example the 10K kit earns 1 LC; the 100K kit earns 10 LC),
+              and product orders earn LC from their order value. Both kinds of LC add
+              together toward your rank — 10 LC makes you MD Starter. Your dashboard always
+              shows your LC, your current rank and what you need for the next rank. Ranks
+              are reviewed monthly — keeping your rank means maintaining your LC activity
+              and team structure.
             </div>
           </FadeIn>
         </div>
@@ -258,7 +261,7 @@ const BusinessPlan = () => {
                 </div>
                 <div>
                   <h4 className="font-display text-lg font-bold mb-2">Wallet and withdrawals</h4>
-                  <p className="text-sm text-muted-foreground">Bonuses are credited to your MountainDweller wallet after the related payment is verified. The minimum withdrawal is Rs. 1,000, bonuses become withdrawable 7 days after credit, and withdrawals are paid to a bank account in your own name.</p>
+                  <p className="text-sm text-muted-foreground">Bonuses are credited to your MountainDweller wallet after the related payment is verified. The minimum withdrawal is Rs. 1,000, bonuses become withdrawable 24 hours after credit, and withdrawals are paid to a bank account in your own name.</p>
                 </div>
                 <div>
                   <h4 className="font-display text-lg font-bold mb-2">Rank maintenance</h4>

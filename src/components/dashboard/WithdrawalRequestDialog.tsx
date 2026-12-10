@@ -84,6 +84,11 @@ export const WithdrawalRequestDialog = ({
     };
   }, [open, walletBalance]);
 
+  const holdLabel = availability
+    ? availability.hold_days === 1
+      ? "24 hours"
+      : `${availability.hold_days} days`
+    : "24 hours";
   const unlockText = availability?.next_unlock_at
     ? new Date(availability.next_unlock_at).toLocaleDateString("en-PK", {
         day: "numeric",
@@ -172,7 +177,7 @@ export const WithdrawalRequestDialog = ({
           rpcResult.error === "below_minimum"
             ? `Minimum withdrawal is ${(rpcResult.minimum ?? 1000).toLocaleString()} PKR.`
             : rpcResult.error === "insufficient_available_balance"
-              ? `Only ${(rpcResult.available ?? 0).toLocaleString()} PKR is withdrawable right now. Bonuses become withdrawable 7 days after credit${unlock ? `; your next amount unlocks on ${unlock}` : ""}.`
+              ? `Only ${(rpcResult.available ?? 0).toLocaleString()} PKR is withdrawable right now. Bonuses become withdrawable ${holdLabel} after credit${unlock ? `; your next amount unlocks on ${unlock}` : ""}.`
               : rpcResult.error === "cnic_required"
                 ? "A valid CNIC is required before your first withdrawal."
                 : rpcResult.error || "Withdrawal request failed.";
@@ -218,7 +223,7 @@ export const WithdrawalRequestDialog = ({
           <DialogTitle>Request Withdrawal</DialogTitle>
           <DialogDescription>
             Enter your bank details and amount to withdraw. Minimum withdrawal is 1,000 PKR, and
-            bonuses become withdrawable 7 days after credit. Wallet balance:{" "}
+            bonuses become withdrawable {holdLabel} after credit. Wallet balance:{" "}
             <span className="font-semibold">{walletBalance.toLocaleString()} PKR</span>
             {availability && (
               <>
@@ -232,7 +237,7 @@ export const WithdrawalRequestDialog = ({
           {availability && availability.immature > 0 && (
             <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
               {availability.immature.toLocaleString()} PKR is still in the{" "}
-              {availability.hold_days}-day waiting period
+              {holdLabel} waiting period
               {unlockText ? ` and unlocks on ${unlockText}` : ""}. You can submit a
               withdrawal once your withdrawable amount reaches{" "}
               {availability.minimum.toLocaleString()} PKR.

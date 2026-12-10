@@ -83,7 +83,7 @@ export const RankProgress = ({ progress }: { progress: RankProgressData | null }
           {lcBalance.toLocaleString()} LC
           {currentRank
             ? ` · Direct ${currentRank.direct_bonus_pct}% · Passive ${currentRank.passive_pct}%`
-            : " · buy a starter kit to earn your first LC"}
+            : " · invite members or buy a starter kit to earn your first LC"}
         </p>
         {progress?.current_package && (
           <p className="text-xs opacity-80 mt-1">
