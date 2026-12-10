@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,16 @@ interface WithdrawalRequestDialogProps {
   onSuccess: () => void;
 }
 
+interface WithdrawalAvailability {
+  balance: number;
+  held: number;
+  available: number;
+  immature: number;
+  minimum: number;
+  hold_days: number;
+  next_unlock_at: string | null;
+}
+
 export const WithdrawalRequestDialog = ({
   // userId kept for call-site compatibility; the RPC uses auth.uid().
   userId: _userId,
@@ -47,6 +57,42 @@ export const WithdrawalRequestDialog = ({
     account_number: "",
     cnic: "",
   });
+  const [availability, setAvailability] = useState<WithdrawalAvailability | null>(null);
+
+  // Show the real withdrawable amount (7-day maturity applied) so members
+  // are not surprised by a failed submit.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    supabase.rpc("get_withdrawal_availability").then(({ data, error }) => {
+      if (cancelled || error || !data) return;
+      const result = data as { success: boolean } & Partial<WithdrawalAvailability>;
+      if (result.success) {
+        setAvailability({
+          balance: result.balance ?? walletBalance,
+          held: result.held ?? 0,
+          available: result.available ?? 0,
+          immature: result.immature ?? 0,
+          minimum: result.minimum ?? 1000,
+          hold_days: result.hold_days ?? 7,
+          next_unlock_at: result.next_unlock_at ?? null,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, walletBalance]);
+
+  const unlockText = availability?.next_unlock_at
+    ? new Date(availability.next_unlock_at).toLocaleDateString("en-PK", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : null;
+  const belowMinimum =
+    availability !== null && availability.available < availability.minimum;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -65,8 +111,11 @@ export const WithdrawalRequestDialog = ({
       return;
     }
 
-    if (amount > walletBalance) {
-      setErrors({ amount: "Amount exceeds your wallet balance" });
+    const maxWithdrawable = availability?.available ?? walletBalance;
+    if (amount > maxWithdrawable) {
+      setErrors({
+        amount: `Only ${maxWithdrawable.toLocaleString()} PKR is withdrawable right now${unlockText ? `; the rest unlocks on ${unlockText}` : ""}.`,
+      });
       return;
     }
 
@@ -109,13 +158,21 @@ export const WithdrawalRequestDialog = ({
         error?: string;
         available?: number;
         minimum?: number;
+        next_unlock_at?: string | null;
       };
       if (!rpcResult.success) {
+        const unlock = rpcResult.next_unlock_at
+          ? new Date(rpcResult.next_unlock_at).toLocaleDateString("en-PK", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })
+          : null;
         const message =
           rpcResult.error === "below_minimum"
             ? `Minimum withdrawal is ${(rpcResult.minimum ?? 1000).toLocaleString()} PKR.`
             : rpcResult.error === "insufficient_available_balance"
-              ? `Only ${(rpcResult.available ?? 0).toLocaleString()} PKR is withdrawable right now. Recent bonuses become withdrawable 7 days after credit.`
+              ? `Only ${(rpcResult.available ?? 0).toLocaleString()} PKR is withdrawable right now. Bonuses become withdrawable 7 days after credit${unlock ? `; your next amount unlocks on ${unlock}` : ""}.`
               : rpcResult.error === "cnic_required"
                 ? "A valid CNIC is required before your first withdrawal."
                 : rpcResult.error || "Withdrawal request failed.";
@@ -163,7 +220,24 @@ export const WithdrawalRequestDialog = ({
             Enter your bank details and amount to withdraw. Minimum withdrawal is 1,000 PKR, and
             bonuses become withdrawable 7 days after credit. Wallet balance:{" "}
             <span className="font-semibold">{walletBalance.toLocaleString()} PKR</span>
+            {availability && (
+              <>
+                {" · "}Withdrawable now:{" "}
+                <span className="font-semibold">
+                  {availability.available.toLocaleString()} PKR
+                </span>
+              </>
+            )}
           </DialogDescription>
+          {availability && availability.immature > 0 && (
+            <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+              {availability.immature.toLocaleString()} PKR is still in the{" "}
+              {availability.hold_days}-day waiting period
+              {unlockText ? ` and unlocks on ${unlockText}` : ""}. You can submit a
+              withdrawal once your withdrawable amount reaches{" "}
+              {availability.minimum.toLocaleString()} PKR.
+            </div>
+          )}
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="grid gap-4 py-4">
@@ -254,7 +328,10 @@ export const WithdrawalRequestDialog = ({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isLoading || walletBalance < 1000}>
+            <Button
+              type="submit"
+              disabled={isLoading || walletBalance < 1000 || belowMinimum}
+            >
               {isLoading ? "Submitting..." : "Submit Request"}
             </Button>
           </DialogFooter>

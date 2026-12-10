@@ -1147,6 +1147,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_withdrawal_availability: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_my_team: {
         Args: { p_max_depth?: number }
         Returns: {
